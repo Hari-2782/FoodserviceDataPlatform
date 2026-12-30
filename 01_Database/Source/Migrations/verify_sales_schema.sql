@@ -52,7 +52,7 @@ VALUES
         WHERE s.name = 'sales' AND kc.type = 'PK'
           AND t.name IN ('SalesOrder','SalesOrderLine')
     )),
-    ('Unique Constraints (sales)', 4, (
+    ('Unique Constraints (sales)', 6, (
         SELECT COUNT(*) FROM sys.key_constraints kc
         JOIN sys.tables t ON kc.parent_object_id = t.object_id
         JOIN sys.schemas s ON t.schema_id = s.schema_id
@@ -186,10 +186,14 @@ DECLARE @ExpectedKeys TABLE
 
 INSERT INTO @ExpectedKeys VALUES
     ('SalesOrder','PK_SalesOrder','PK','CLUSTERED',1,'SalesOrderID',0),
+    ('SalesOrder','UQ_SalesOrder_OrderCustomer','UQ','NONCLUSTERED',1,'SalesOrderID',0),
+    ('SalesOrder','UQ_SalesOrder_OrderCustomer','UQ','NONCLUSTERED',2,'CustomerID',0),
     ('SalesOrder','UQ_SalesOrder_OrderNumber','UQ','NONCLUSTERED',1,'OrderNumber',0),
     ('SalesOrder','UQ_SalesOrder_SourceKey','UQ','NONCLUSTERED',1,'SourceSystemCode',0),
     ('SalesOrder','UQ_SalesOrder_SourceKey','UQ','NONCLUSTERED',2,'SourceOrderID',0),
     ('SalesOrderLine','PK_SalesOrderLine','PK','CLUSTERED',1,'SalesOrderLineID',0),
+    ('SalesOrderLine','UQ_SalesOrderLine_OrderAndLine','UQ','NONCLUSTERED',1,'SalesOrderID',0),
+    ('SalesOrderLine','UQ_SalesOrderLine_OrderAndLine','UQ','NONCLUSTERED',2,'SalesOrderLineID',0),
     ('SalesOrderLine','UQ_SalesOrderLine_OrderLineNumber','UQ','NONCLUSTERED',1,'SalesOrderID',0),
     ('SalesOrderLine','UQ_SalesOrderLine_OrderLineNumber','UQ','NONCLUSTERED',2,'LineNumber',0),
     ('SalesOrderLine','UQ_SalesOrderLine_SourceKey','UQ','NONCLUSTERED',1,'SourceSystemCode',0),
