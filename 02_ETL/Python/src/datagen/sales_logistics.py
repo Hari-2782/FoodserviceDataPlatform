@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from decimal import Decimal
+from typing import Sequence
 import pyodbc
 
 from .config import DatagenProfile, validate_run_id
@@ -60,6 +61,58 @@ def _assert_confirm_result(
             f"usp_ConfirmDelivery updated {lines_updated} line(s) for DeliveryID={delivery_id} "
             f"(expected {expected_lines})."
         )
+
+
+def _build_partial_delivery_payload(
+    line_quantities: Sequence[tuple[int, Decimal]],
+) -> list[dict] | None:
+    """Build a valid PartiallyDelivered JSON payload by short-delivering the first line >= 2.000.
+
+    Returns None when no line is eligible so the caller falls back to Delivered
+    rather than emitting an invalid PartiallyDelivered confirmation.
+    """
+    target_idx = next(
+        (idx for idx, (_dl_id, qty) in enumerate(line_quantities) if qty >= Decimal("2.000")),
+        None,
+    )
+    if target_idx is None:
+        return None
+
+    payload: list[dict] = []
+    total_delivered = Decimal("0.000")
+    has_short_line = False
+    for idx, (dl_id, raw_qty) in enumerate(line_quantities):
+        qty = q_qty(raw_qty)
+        if idx == target_idx:
+            del_q = q_qty(qty - Decimal("1.000"))
+            payload.append(
+                {
+                    "DeliveryLineID": dl_id,
+                    "DeliveredQuantity": float(del_q),
+                    "ReturnedQuantity": 0,
+                    "LineExceptionReason": "Short delivered",
+                }
+            )
+            if del_q < qty:
+                has_short_line = True
+        else:
+            del_q = qty
+            payload.append(
+                {
+                    "DeliveryLineID": dl_id,
+                    "DeliveredQuantity": float(del_q),
+                    "ReturnedQuantity": 0,
+                }
+            )
+        if del_q < 0 or del_q > qty:
+            raise ValueError(
+                f"Invalid partial-delivery quantity {del_q} for DeliveryLineID={dl_id} (dispatched {qty})."
+            )
+        total_delivered += del_q
+
+    if total_delivered <= 0 or not has_short_line:
+        return None
+    return payload
 
 
 def load_sales_and_logistics(
@@ -257,14 +310,8 @@ def load_sales_and_logistics(
         # Confirm strictly via SP
         expected_lines = len(dlv_line_ids)
         if roll < p_end:
-            if any(q >= Decimal("2.000") for _id, _l, q in dlv_line_ids):
-                payload = []
-                for idx_l, (dl_id, _l, q) in enumerate(dlv_line_ids):
-                    if idx_l == 0 and q >= Decimal("2.000"):
-                        del_q = q_qty(q - Decimal("1.000"))
-                        payload.append({"DeliveryLineID": dl_id, "DeliveredQuantity": float(del_q), "ReturnedQuantity": 0, "LineExceptionReason": "Short delivered"})
-                    else:
-                        payload.append({"DeliveryLineID": dl_id, "DeliveredQuantity": float(q), "ReturnedQuantity": 0})
+            payload = _build_partial_delivery_payload([(dl_id, q) for dl_id, _l, q in dlv_line_ids])
+            if payload is not None:
                 expected_outcome = "PartiallyDelivered"
                 cur.execute(
                     "EXEC logistics.usp_ConfirmDelivery @DeliveryID = ?, @OutcomeStatus = 'PartiallyDelivered', @LineOutcomesJson = ?, @ProofOfDeliveryRef = ?, @ConfirmedBy = ?;",
