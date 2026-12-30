@@ -34,7 +34,11 @@ from src.datagen.rng import (  # noqa: E402
     q_unit_money,
     run_like_pattern,
 )
-from src.datagen.sales_logistics import _assert_confirm_result, _assert_dispatch_result  # noqa: E402
+from src.datagen.sales_logistics import (  # noqa: E402
+    _assert_confirm_result,
+    _assert_dispatch_result,
+    _build_partial_delivery_payload,
+)
 
 
 def test_profiles_load_and_validate() -> None:
@@ -301,3 +305,67 @@ def test_stored_procedure_result_assertions() -> None:
     ]:
         with pytest.raises(RuntimeError):
             _assert_confirm_result(bad, delivery_id=30, expected_outcome="Delivered", expected_lines=4)
+
+
+def _assert_partial_payload_invariants(
+    lines: list[tuple[int, Decimal]], payload: list[dict]
+) -> None:
+    assert len(payload) == len(lines)
+    total_delivered = Decimal("0.000")
+    has_short = False
+    for (dl_id, dispatched), item in zip(lines, payload):
+        assert item["DeliveryLineID"] == dl_id
+        delivered = Decimal(str(item["DeliveredQuantity"]))
+        returned = Decimal(str(item["ReturnedQuantity"]))
+        assert delivered >= 0
+        assert returned >= 0
+        assert delivered + returned <= dispatched
+        if delivered < dispatched:
+            has_short = True
+        total_delivered += delivered
+    assert total_delivered > 0
+    assert has_short
+
+
+def test_partial_delivery_selects_first_eligible_line() -> None:
+    # Regression for SML01 failure: line 0 is 1.000, line 1 is 5.000 -> must short-deliver line 1
+    lines_second = [(101, Decimal("1.000")), (102, Decimal("5.000"))]
+    payload_second = _build_partial_delivery_payload(lines_second)
+    assert payload_second is not None
+    _assert_partial_payload_invariants(lines_second, payload_second)
+    assert payload_second[0] == {"DeliveryLineID": 101, "DeliveredQuantity": 1.0, "ReturnedQuantity": 0}
+    assert payload_second[1] == {
+        "DeliveryLineID": 102,
+        "DeliveredQuantity": 4.0,
+        "ReturnedQuantity": 0,
+        "LineExceptionReason": "Short delivered",
+    }
+
+    # First line eligible -> selects first line
+    lines_first = [(201, Decimal("5.000")), (202, Decimal("1.000"))]
+    payload_first = _build_partial_delivery_payload(lines_first)
+    assert payload_first is not None
+    _assert_partial_payload_invariants(lines_first, payload_first)
+    assert payload_first[0]["DeliveredQuantity"] == 4.0
+    assert payload_first[0]["LineExceptionReason"] == "Short delivered"
+    assert payload_first[1] == {"DeliveryLineID": 202, "DeliveredQuantity": 1.0, "ReturnedQuantity": 0}
+
+    # Multiple eligible lines after ineligible line 0 -> selects first eligible (index 1, not index 2)
+    lines_multi = [(301, Decimal("1.000")), (302, Decimal("2.000")), (303, Decimal("5.000"))]
+    payload_multi = _build_partial_delivery_payload(lines_multi)
+    assert payload_multi is not None
+    _assert_partial_payload_invariants(lines_multi, payload_multi)
+    assert payload_multi[0]["DeliveredQuantity"] == 1.0
+    assert payload_multi[1]["DeliveredQuantity"] == 1.0
+    assert payload_multi[1]["LineExceptionReason"] == "Short delivered"
+    assert payload_multi[2]["DeliveredQuantity"] == 5.0
+
+    # Single minimum-eligible line [2.000] -> valid partial delivery (1.000 > 0 and < 2.000)
+    lines_single = [(401, Decimal("2.000"))]
+    payload_single = _build_partial_delivery_payload(lines_single)
+    assert payload_single is not None
+    _assert_partial_payload_invariants(lines_single, payload_single)
+    assert payload_single[0]["DeliveredQuantity"] == 1.0
+
+    # No eligible line [1.000, 1.000] -> returns None (must not emit invalid PartiallyDelivered)
+    assert _build_partial_delivery_payload([(501, Decimal("1.000")), (502, Decimal("1.000"))]) is None
