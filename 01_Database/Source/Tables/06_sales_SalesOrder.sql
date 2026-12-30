@@ -52,6 +52,9 @@ BEGIN
         CONSTRAINT [UQ_SalesOrder_OrderNumber]
             UNIQUE NONCLUSTERED ([OrderNumber] ASC),
 
+        CONSTRAINT [UQ_SalesOrder_OrderCustomer]
+            UNIQUE NONCLUSTERED ([SalesOrderID] ASC, [CustomerID] ASC),
+
         CONSTRAINT [FK_SalesOrder_Customer]
             FOREIGN KEY ([CustomerID])
             REFERENCES [core].[Customer] ([CustomerID])

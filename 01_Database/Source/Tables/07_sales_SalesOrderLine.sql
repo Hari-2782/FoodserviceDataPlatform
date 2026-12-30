@@ -47,6 +47,9 @@ BEGIN
         CONSTRAINT [UQ_SalesOrderLine_OrderLineNumber]
             UNIQUE NONCLUSTERED ([SalesOrderID] ASC, [LineNumber] ASC),
 
+        CONSTRAINT [UQ_SalesOrderLine_OrderAndLine]
+            UNIQUE NONCLUSTERED ([SalesOrderID] ASC, [SalesOrderLineID] ASC),
+
         CONSTRAINT [FK_SalesOrderLine_SalesOrder]
             FOREIGN KEY ([SalesOrderID])
             REFERENCES [sales].[SalesOrder] ([SalesOrderID])
