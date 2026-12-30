@@ -683,9 +683,9 @@ SELECT @Issues += (
 /* --- 5. CHECK constraints (trust + SQL Server 2025 normalized OR form) --- */
 DECLARE @ExpCk TABLE ([Sch] SYSNAME, [Tbl] SYSNAME, [CkName] SYSNAME, [NormExpr] NVARCHAR(MAX));
 INSERT INTO @ExpCk VALUES
-    (N'dw', N'DimDate', N'CK_DimDate_QuarterNumber', N'QUARTERNUMBERBETWEEN1AND4'),
-    (N'dw', N'DimDate', N'CK_DimDate_MonthNumber', N'MONTHNUMBERBETWEEN1AND12'),
-    (N'dw', N'DimDate', N'CK_DimDate_DayOfMonth', N'DAYOFMONTHBETWEEN1AND31'),
+    (N'dw', N'DimDate', N'CK_DimDate_QuarterNumber', N'QUARTERNUMBER>=1ANDQUARTERNUMBER<=4'),
+    (N'dw', N'DimDate', N'CK_DimDate_MonthNumber', N'MONTHNUMBER>=1ANDMONTHNUMBER<=12'),
+    (N'dw', N'DimDate', N'CK_DimDate_DayOfMonth', N'DAYOFMONTH>=1ANDDAYOFMONTH<=31'),
     (N'dw', N'DimDistributionCentre', N'CK_DimDC_Code_NotBlank', N'LENLTRIMRTRIMCENTRECODE>0'),
     (N'dw', N'DimSupplier', N'CK_DimSupplier_Code_NotBlank', N'LENLTRIMRTRIMSUPPLIERCODE>0'),
     (N'dw', N'DimProduct', N'CK_DimProduct_Code_NotBlank', N'LENLTRIMRTRIMPRODUCTCODE>0'),
