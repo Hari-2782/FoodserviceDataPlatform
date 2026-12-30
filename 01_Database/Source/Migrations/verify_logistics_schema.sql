@@ -65,6 +65,18 @@ VALUES
         JOIN sys.schemas s ON v.schema_id = s.schema_id
         WHERE s.name = 'logistics' AND v.name <> 'vw_DeliveryReconciliation'
     )),
+    ('Stored Procedures (logistics)', 2, (
+        SELECT COUNT(*) FROM sys.procedures p
+        JOIN sys.schemas s ON p.schema_id = s.schema_id
+        WHERE s.name = 'logistics'
+          AND p.name IN ('usp_DispatchDelivery','usp_ConfirmDelivery')
+    )),
+    ('Unexpected Procs (logistics)', 0, (
+        SELECT COUNT(*) FROM sys.procedures p
+        JOIN sys.schemas s ON p.schema_id = s.schema_id
+        WHERE s.name = 'logistics'
+          AND p.name NOT IN ('usp_DispatchDelivery','usp_ConfirmDelivery')
+    )),
     ('Columns (logistics)', 64, (
         SELECT COUNT(*) FROM sys.columns c
         JOIN sys.tables t ON c.object_id = t.object_id
@@ -684,6 +696,18 @@ SELECT @ViewDiff = COUNT(*) FROM #ViewDiffs;
 IF @ViewDiff > 0 SELECT * FROM #ViewDiffs ORDER BY ColId, DiffType;
 SET @FailureCount += @ViewDiff;
 DROP TABLE #ViewDiffs;
+
+/* 10. Stored Procedure Existence Check */
+IF OBJECT_ID(N'[logistics].[usp_DispatchDelivery]', N'P') IS NULL
+BEGIN
+    SELECT 'MISSING_PROC' AS DiffType, 'logistics.usp_DispatchDelivery' AS ObjectName;
+    SET @FailureCount += 1;
+END;
+IF OBJECT_ID(N'[logistics].[usp_ConfirmDelivery]', N'P') IS NULL
+BEGIN
+    SELECT 'MISSING_PROC' AS DiffType, 'logistics.usp_ConfirmDelivery' AS ObjectName;
+    SET @FailureCount += 1;
+END;
 
 /* Final Gate */
 IF @FailureCount > 0
