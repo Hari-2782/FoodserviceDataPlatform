@@ -171,7 +171,21 @@ sqlcmd -S "localhost\DEPROJECT" -E -C -d "DE_FOOD_SOURCE_DEV" -b -W -v ExpectedD
 
 ---
 
-## 7. Deferred Phase 2 Procedures (Not Yet Implemented)
+## 7. Implemented Phase 2 Procedures
 
-- **`logistics.usp_DispatchDelivery`:** Lock `Delivery` header, validate status transition, validate `InventoryLot` (product/DC/expiry/availability), prevent aggregate over-dispatch across deliveries, insert negative `SalesFulfilment` `InventoryTransaction` (idempotent `PostingReference`), decrement `InventoryBalance`, transition to `Dispatched`, append `DeliveryEvent` — all in one transaction.
-- **`logistics.usp_ConfirmDelivery`:** Lock `Delivery`, validate status in (`Dispatched`, `InTransit`), update delivered/returned quantities, record PoD/failure reason, append `DeliveryEvent` — **never** touches `InventoryBalance`.
+- **`logistics.usp_DispatchDelivery`** (`004_logistics_DispatchDelivery.sql`, errors `52001–52029`):
+  - Lock hierarchy: `Delivery` → `SalesOrder` → `SalesOrderLine (ASC)` → `InventoryLot (ASC)` → `InventoryBalance (ASC)` → `InventoryTransaction`.
+  - Pre-aggregates by `SalesOrderLineID` and `InventoryLotID` (handles multiple `DeliveryLine` rows sharing the same lot/order line).
+  - Validates lot existence, `ProductID`, `DistributionCentreID`, expiry (`@AllowExpiredLot = 0`), cumulative dispatch `<= OrderedQuantity`, and `AvailableQuantity >= DispatchedQuantity` (protects `ReservedQuantity`).
+  - Deducts `OnHandQuantity` atomically, inserts negative `SalesFulfilment` rows (`SourceDocumentType = 'SalesOrder'`, `PostingReference = 'DLV:<DeliveryID>:<DeliveryLineID>'`), updates status to `Dispatched`, and appends `DeliveryEvent`.
+  - Hardened idempotency: verifies exact ledger parity on retry before returning `AlreadyDispatched` (throws `52010` on mismatch; throws `52011` on orphan rows).
+- **`logistics.usp_ConfirmDelivery`** (`005_logistics_ConfirmDelivery.sql`, errors `52030–52059`):
+  - Supports `Delivered`, `PartiallyDelivered`, `Failed`, and `Returned` (**never** writes to `inventory` tables).
+  - Strict JSON validation on raw strings before casting (rejects malformed JSON, non-arrays, empty arrays, missing/non-numeric keys, duplicate/unknown/foreign/missing IDs, negatives, >3 decimal places, and `Delivered + Returned > Dispatched`).
+  - Strict idempotency: verifies header details (when supplied) and line quantities (when JSON supplied) match identically before returning `AlreadyConfirmed` (`52036` on mismatch; `52035` on conflicting terminal status).
+
+Deploy from repository root:
+
+```powershell
+sqlcmd -S "localhost\DEPROJECT" -E -C -d "DE_FOOD_SOURCE_DEV" -b -W -v ExpectedDatabase="DE_FOOD_SOURCE_DEV" SourceRoot="01_Database\Source" AllowLiveDeploy="NO" -i "01_Database\Source\Migrations\005_logistics_workflows_deploy.sql"
+```
