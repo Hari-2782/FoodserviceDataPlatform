@@ -12,3 +12,5 @@ __pycache__/
 03_Data/Archive/*
 08_Logs/*
 *.log
+# Visual Studio local workspace
+.vs/
