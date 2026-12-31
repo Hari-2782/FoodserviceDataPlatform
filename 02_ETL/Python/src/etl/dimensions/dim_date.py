@@ -24,6 +24,7 @@ def ensure_dim_date(
     *,
     start_date: date = date(2020, 1, 1),
     end_date: date = date(2030, 12, 31),
+    commit: bool = True,
 ) -> DimDateResult:
     """Idempotently ensure DimDate sentinels (19000101, 99991231) and calendar range exist."""
     if end_date < start_date:
@@ -111,12 +112,14 @@ def ensure_dim_date(
         )
         row = cur.fetchone()
         drain_cursor(cur)
-        dw_conn.commit()
+        if commit:
+            dw_conn.commit()
     except Exception:
-        try:
-            dw_conn.rollback()
-        except Exception:
-            pass
+        if commit:
+            try:
+                dw_conn.rollback()
+            except Exception:
+                pass
         raise
     finally:
         try:

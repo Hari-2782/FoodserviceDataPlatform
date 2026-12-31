@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Callable
+import inspect
+from typing import Any, Callable
 from pydantic import BaseModel
 
 from .batch import BatchLifecycleManager
@@ -95,9 +96,30 @@ class EtlOrchestrator:
         retry_of_batch_id: int | None = None,
         abandon_stale: bool = False,
         after_stage_hook: Callable[[int], None] | None = None,
-        after_facts_hook: Callable[[int], None] | None = None,
+        after_dims_hook: Callable[..., None] | None = None,
+        after_facts_hook: Callable[..., None] | None = None,
+        after_dw_commit_hook: Callable[[int], None] | None = None,
     ) -> PipelineRunResult:
-        """Execute full transaction-safe ETL batch with DQ, reconciliation, and atomic finalisation."""
+        """Execute full transaction-safe ETL batch with atomic DW publication and atomic Control finalisation.
+
+        Transaction architecture:
+          - Staging (stg.*) commits outside the DW publication transaction so failed batches
+            remain retained for forensics.
+          - Control diagnostics (ctl.BatchRun, ctl.DataQualityResult, ctl.RejectQuarantine)
+            commit on lock_conn (autocommit=True) outside the DW publication transaction.
+          - All dimension writes, all 5 fact writes, and source-to-DW reconciliation execute
+            inside ONE single dw_pub_conn transaction with zero inner commits; dw_pub_conn
+            commits ONLY after reconciliation passes, and rolls back on any dim/fact/recon failure.
+        """
+        def _invoke_hook(hook: Callable[..., None] | None, batch_id: int, dw_conn: Any = None) -> None:
+            if hook is None:
+                return
+            param_count = len(inspect.signature(hook).parameters)
+            if param_count >= 2:
+                hook(batch_id, dw_conn)
+            else:
+                hook(batch_id)
+
         with self.db_manager.connect("control", allow_write=True, autocommit=True) as lock_conn:
             if retry_of_batch_id is not None:
                 prior = self.repo.get_batch_run(lock_conn, retry_of_batch_id)
@@ -117,7 +139,7 @@ class EtlOrchestrator:
             )
             metrics = BatchMetrics()
             try:
-                # 1. Extract & Stage
+                # 1. Extract & Stage (committed BatchID-scoped outside DW publication txn)
                 extraction = self.staging.extract_and_stage_all(
                     batch=batch, watermarks=watermarks, full_reload=full_reload, dry_run=False
                 )
@@ -127,27 +149,47 @@ class EtlOrchestrator:
                 if after_stage_hook is not None:
                     after_stage_hook(batch.batch_id)
 
-                # 2. Staging DQ & Core Disappearance
+                # 2. Staging DQ & Core Disappearance (diagnostics persisted on lock_conn)
                 with self.db_manager.connect("dw", allow_write=False, autocommit=True) as dw_ro:
                     dq_summary = self.dq.validate_batch(dw_ro, lock_conn, batch=batch)
                 metrics.rows_rejected += dq_summary.quarantined_rows
 
-                # 3. Dimensions
-                dim_summary = self.dimensions.load_all_dimensions(batch=batch)
-                metrics.rows_inserted += dim_summary.total_inserted
-                metrics.rows_updated += dim_summary.total_updated
+                # 3-5. Atomic DW Publication: Dims + Facts + Reconciliation in ONE DW transaction
+                with self.db_manager.connect("dw", allow_write=True, autocommit=False) as dw_pub_conn:
+                    try:
+                        dim_summary = self.dimensions.load_all_dimensions(
+                            batch=batch, dw_conn=dw_pub_conn, commit=False
+                        )
+                        metrics.rows_inserted += dim_summary.total_inserted
+                        metrics.rows_updated += dim_summary.total_updated
 
-                # 4. Facts
-                fact_summary = self.facts.load_all_facts(batch=batch)
-                metrics.rows_inserted += fact_summary.total_inserted
-                metrics.rows_updated += fact_summary.total_updated
-                metrics.rows_rejected += fact_summary.total_quarantined
+                        _invoke_hook(after_dims_hook, batch.batch_id, dw_pub_conn)
 
-                if after_facts_hook is not None:
-                    after_facts_hook(batch.batch_id)
+                        fact_summary = self.facts.load_all_facts(
+                            batch=batch, dw_conn=dw_pub_conn, ctl_conn=lock_conn, commit=False
+                        )
+                        metrics.rows_inserted += fact_summary.total_inserted
+                        metrics.rows_updated += fact_summary.total_updated
+                        metrics.rows_rejected += fact_summary.total_quarantined
 
-                # 5. Source-to-Warehouse Reconciliation (all 4 recon views + fact parity)
-                recon_summary = self.reconciler.reconcile_batch(lock_conn, batch=batch)
+                        _invoke_hook(after_facts_hook, batch.batch_id, dw_pub_conn)
+
+                        with self.db_manager.connect("source", allow_write=False, autocommit=True) as src_ro:
+                            recon_summary = self.reconciler.reconcile_batch(
+                                lock_conn, batch=batch, src_conn=src_ro, dw_conn=dw_pub_conn
+                            )
+
+                        # Commit DW publication ONLY after all dims, facts, and 19 recon checks pass
+                        dw_pub_conn.commit()
+                    except Exception:
+                        try:
+                            dw_pub_conn.rollback()
+                        except Exception:
+                            pass
+                        raise
+
+                if after_dw_commit_hook is not None:
+                    after_dw_commit_hook(batch.batch_id)
 
                 # 6. Atomic BatchRun=Succeeded + all 14 watermarks
                 finalisation = self.lifecycle.finalise_batch_atomically(

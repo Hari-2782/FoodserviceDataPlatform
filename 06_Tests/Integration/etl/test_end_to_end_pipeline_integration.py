@@ -147,15 +147,13 @@ def test_injected_failure_retry_with_new_batch_id_and_reconciliation_mismatch(e2
     assert retry_res.status == "Succeeded"
     assert retry_res.batch_id is not None and retry_res.batch_id != int(failed_batch_id)
 
-    # 3. Reconciliation mismatch test: delete 1 FactSales row right before reconciliation -> Critical fail, watermarks held!
-    def sabotage_fact_sales(batch_id: int) -> None:
-        with db_mgr.connect("dw", allow_write=True, autocommit=False) as dw_conn:
-            cur = dw_conn.cursor()
-            try:
-                cur.execute("DELETE TOP (1) FROM [dw].[FactSales];")
-                dw_conn.commit()
-            finally:
-                cur.close()
+    # 3. Reconciliation mismatch test: delete 1 FactSales row inside the uncommitted DW pub txn -> Critical fail, DW rolled back, watermarks held!
+    def sabotage_fact_sales(batch_id: int, dw_pub_conn) -> None:
+        cur = dw_pub_conn.cursor()
+        try:
+            cur.execute("DELETE TOP (1) FROM [dw].[FactSales];")
+        finally:
+            cur.close()
 
     with pytest.raises(DataQualityError, match="RECON_FACT_SALES_CNT"):
         orch.run_pipeline(trigger_source="Test", after_facts_hook=sabotage_fact_sales)

@@ -54,7 +54,7 @@ class FactPipeline:
         self.logger = logger
 
     def load_fact_purchase(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> FactLoadMetrics:
         t0 = time.perf_counter()
         cur = dw_conn.cursor()
@@ -172,7 +172,10 @@ class FactPipeline:
                    AND r.[SourcePurchaseOrderLineID] = f.[SourcePurchaseOrderLineID]
                 WHERE f.[RowHash] <> r.[RowHash]
                    OR f.[AllocatedTaxAmount] <> r.[AllocatedTaxAmount]
-                   OR f.[LineTotalWithTax] <> r.[LineTotalWithTax];
+                   OR f.[LineTotalWithTax] <> r.[LineTotalWithTax]
+                   OR f.[SupplierKey] <> r.[SupplierKey]
+                   OR f.[ProductKey] <> r.[ProductKey]
+                   OR f.[DistributionCentreKey] <> r.[DistributionCentreKey];
                 SET @Updated = @@ROWCOUNT;
 
                 INSERT INTO [dw].[FactPurchase]
@@ -208,12 +211,14 @@ class FactPipeline:
             )
             ins, upd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -229,7 +234,7 @@ class FactPipeline:
         )
 
     def load_fact_purchase_receipt(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> FactLoadMetrics:
         t0 = time.perf_counter()
         cur = dw_conn.cursor()
@@ -316,7 +321,10 @@ class FactPipeline:
                 INNER JOIN #ResolvedPR AS r
                     ON r.[SourceSystemCode] = f.[SourceSystemCode]
                    AND r.[SourceReceiptLineID] = f.[SourceReceiptLineID]
-                WHERE f.[RowHash] <> r.[RowHash];
+                WHERE f.[RowHash] <> r.[RowHash]
+                   OR f.[SupplierKey] <> r.[SupplierKey]
+                   OR f.[ProductKey] <> r.[ProductKey]
+                   OR f.[DistributionCentreKey] <> r.[DistributionCentreKey];
                 SET @Updated = @@ROWCOUNT;
 
                 INSERT INTO [dw].[FactPurchaseReceipt]
@@ -356,12 +364,14 @@ class FactPipeline:
             )
             ins, upd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -377,7 +387,7 @@ class FactPipeline:
         )
 
     def load_fact_sales(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> FactLoadMetrics:
         t0 = time.perf_counter()
         cur = dw_conn.cursor()
@@ -502,7 +512,10 @@ class FactPipeline:
                    AND r.[SourceOrderLineID] = f.[SourceOrderLineID]
                 WHERE f.[RowHash] <> r.[RowHash]
                    OR f.[AllocatedTaxAmount] <> r.[AllocatedTaxAmount]
-                   OR f.[LineTotalWithTax] <> r.[LineTotalWithTax];
+                   OR f.[LineTotalWithTax] <> r.[LineTotalWithTax]
+                   OR f.[CustomerKey] <> r.[CustomerKey]
+                   OR f.[ProductKey] <> r.[ProductKey]
+                   OR f.[DistributionCentreKey] <> r.[DistributionCentreKey];
                 SET @Updated = @@ROWCOUNT;
 
                 INSERT INTO [dw].[FactSales]
@@ -538,12 +551,14 @@ class FactPipeline:
             )
             ins, upd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -624,6 +639,7 @@ class FactPipeline:
         ctl_conn: pyodbc.Connection,
         *,
         batch: BatchRunRecord,
+        commit: bool = True,
     ) -> FactLoadMetrics:
         """Load dw.FactDelivery enforcing the 5-rule KPI precedence, Sri Lanka TZ, and nullable ShortQuantity."""
         t0 = time.perf_counter()
@@ -803,7 +819,11 @@ class FactPipeline:
                 INNER JOIN #ResolvedDelivery AS r
                     ON r.[SourceSystemCode] = f.[SourceSystemCode]
                    AND r.[SourceDeliveryLineID] = f.[SourceDeliveryLineID]
-                WHERE f.[RowHash] <> r.[RowHash];
+                WHERE f.[RowHash] <> r.[RowHash]
+                   OR f.[CustomerKey] <> r.[CustomerKey]
+                   OR f.[ProductKey] <> r.[ProductKey]
+                   OR f.[DistributionCentreKey] <> r.[DistributionCentreKey]
+                   OR f.[CarrierKey] <> r.[CarrierKey];
                 SET @Updated = @@ROWCOUNT;
 
                 INSERT INTO [dw].[FactDelivery]
@@ -847,12 +867,14 @@ class FactPipeline:
             )
             ins, upd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -869,7 +891,7 @@ class FactPipeline:
         )
 
     def load_fact_inventory_transaction(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> FactLoadMetrics:
         """Append-only loader for dw.FactInventoryTransaction (idempotent by InventoryTransactionID)."""
         t0 = time.perf_counter()
@@ -943,12 +965,14 @@ class FactPipeline:
             )
             ins = int(cur.fetchone()[0])
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -963,17 +987,38 @@ class FactPipeline:
             duration_ms=int((time.perf_counter() - t0) * 1000),
         )
 
-    def load_all_facts(self, *, batch: BatchRunRecord) -> FactLoadSummary:
-        """Load all 5 fact tables in dependency order within per-fact transactions."""
-        with self.db_manager.connect("dw", allow_write=True, autocommit=False) as dw_conn:
-            with self.db_manager.connect("control", allow_write=True, autocommit=True) as ctl_conn:
-                metrics = [
-                    self.load_fact_purchase(dw_conn, batch=batch),
-                    self.load_fact_purchase_receipt(dw_conn, batch=batch),
-                    self.load_fact_sales(dw_conn, batch=batch),
-                    self.load_fact_delivery(dw_conn, ctl_conn, batch=batch),
-                    self.load_fact_inventory_transaction(dw_conn, batch=batch),
-                ]
+    def load_all_facts(
+        self,
+        *,
+        batch: BatchRunRecord,
+        dw_conn: pyodbc.Connection | None = None,
+        ctl_conn: pyodbc.Connection | None = None,
+        commit: bool = True,
+    ) -> FactLoadSummary:
+        """Load all 5 fact tables in dependency order.
+
+        When dw_conn is provided with commit=False, participates in the caller's single
+        atomic DW publication transaction with zero inner commits while writing quarantine
+        diagnostics on ctl_conn outside the DW transaction.
+        """
+        def _run_on_conns(d_conn: pyodbc.Connection, c_conn: pyodbc.Connection) -> list[FactLoadMetrics]:
+            return [
+                self.load_fact_purchase(d_conn, batch=batch, commit=commit),
+                self.load_fact_purchase_receipt(d_conn, batch=batch, commit=commit),
+                self.load_fact_sales(d_conn, batch=batch, commit=commit),
+                self.load_fact_delivery(d_conn, c_conn, batch=batch, commit=commit),
+                self.load_fact_inventory_transaction(d_conn, batch=batch, commit=commit),
+            ]
+
+        if dw_conn is not None and ctl_conn is not None:
+            metrics = _run_on_conns(dw_conn, ctl_conn)
+        elif dw_conn is not None:
+            with self.db_manager.connect("control", allow_write=True, autocommit=True) as owned_ctl:
+                metrics = _run_on_conns(dw_conn, owned_ctl)
+        else:
+            with self.db_manager.connect("dw", allow_write=True, autocommit=False) as owned_dw:
+                with self.db_manager.connect("control", allow_write=True, autocommit=True) as owned_ctl:
+                    metrics = _run_on_conns(owned_dw, owned_ctl)
 
         summary = FactLoadSummary(
             batch_id=batch.batch_id,

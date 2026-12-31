@@ -107,7 +107,7 @@ class DimensionPipeline:
             )
 
     def load_dim_distribution_centre(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> DimensionLoadMetrics:
         t0 = time.perf_counter()
         cur = dw_conn.cursor()
@@ -206,12 +206,14 @@ class DimensionPipeline:
             )
             ins, upd, hyd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -229,7 +231,7 @@ class DimensionPipeline:
         )
 
     def load_dim_supplier(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> DimensionLoadMetrics:
         t0 = time.perf_counter()
         cur = dw_conn.cursor()
@@ -324,12 +326,14 @@ class DimensionPipeline:
             )
             ins, upd, hyd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -347,7 +351,7 @@ class DimensionPipeline:
         )
 
     def load_dim_carrier(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> DimensionLoadMetrics:
         t0 = time.perf_counter()
         cur = dw_conn.cursor()
@@ -436,12 +440,14 @@ class DimensionPipeline:
             )
             ins, upd, hyd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -459,7 +465,7 @@ class DimensionPipeline:
         )
 
     def load_dim_product_scd2(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> DimensionLoadMetrics:
         """SCD Type 2 loader for dw.DimProduct using single BatchRun.StartedAtUtc observation time."""
         t0 = time.perf_counter()
@@ -591,12 +597,14 @@ class DimensionPipeline:
             )
             ins, exp, hyd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -614,7 +622,7 @@ class DimensionPipeline:
         )
 
     def load_dim_customer_hybrid(
-        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord
+        self, dw_conn: pyodbc.Connection, *, batch: BatchRunRecord, commit: bool = True
     ) -> DimensionLoadMetrics:
         """Hybrid SCD Type 1 (CustomerName/Email/Phone across all versions) + SCD Type 2 loader."""
         t0 = time.perf_counter()
@@ -757,12 +765,14 @@ class DimensionPipeline:
             )
             ins, upd, exp, hyd = cur.fetchone()
             drain_cursor(cur)
-            dw_conn.commit()
+            if commit:
+                dw_conn.commit()
         except Exception:
-            try:
-                dw_conn.rollback()
-            except Exception:
-                pass
+            if commit:
+                try:
+                    dw_conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
             try:
@@ -863,19 +873,35 @@ class DimensionPipeline:
             except Exception:
                 pass
 
-    def load_all_dimensions(self, *, batch: BatchRunRecord) -> DimensionLoadSummary:
-        """Execute DimDate + sentinel verification + all 5 dimensions in dependency order."""
-        with self.db_manager.connect("dw", allow_write=True, autocommit=False) as dw_conn:
-            dim_date_res = ensure_dim_date(dw_conn)
-            self.verify_sentinels(dw_conn)
+    def load_all_dimensions(
+        self,
+        *,
+        batch: BatchRunRecord,
+        dw_conn: pyodbc.Connection | None = None,
+        commit: bool = True,
+    ) -> DimensionLoadSummary:
+        """Execute DimDate + sentinel verification + all 5 dimensions in dependency order.
 
-            metrics = [
-                self.load_dim_distribution_centre(dw_conn, batch=batch),
-                self.load_dim_supplier(dw_conn, batch=batch),
-                self.load_dim_carrier(dw_conn, batch=batch),
-                self.load_dim_product_scd2(dw_conn, batch=batch),
-                self.load_dim_customer_hybrid(dw_conn, batch=batch),
+        When dw_conn is provided with commit=False, participates in the caller's single
+        atomic DW publication transaction with zero inner commits.
+        """
+        def _run_on_conn(conn: pyodbc.Connection) -> tuple[DimDateResult, list[DimensionLoadMetrics]]:
+            dd = ensure_dim_date(conn, commit=commit)
+            self.verify_sentinels(conn)
+            ms = [
+                self.load_dim_distribution_centre(conn, batch=batch, commit=commit),
+                self.load_dim_supplier(conn, batch=batch, commit=commit),
+                self.load_dim_carrier(conn, batch=batch, commit=commit),
+                self.load_dim_product_scd2(conn, batch=batch, commit=commit),
+                self.load_dim_customer_hybrid(conn, batch=batch, commit=commit),
             ]
+            return dd, ms
+
+        if dw_conn is not None:
+            dim_date_res, metrics = _run_on_conn(dw_conn)
+        else:
+            with self.db_manager.connect("dw", allow_write=True, autocommit=False) as owned_conn:
+                dim_date_res, metrics = _run_on_conn(owned_conn)
 
         summary = DimensionLoadSummary(
             batch_id=batch.batch_id,

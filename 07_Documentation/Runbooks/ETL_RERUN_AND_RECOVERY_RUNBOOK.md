@@ -45,12 +45,21 @@ The scheduled wrapper **NEVER** passes `--abandon-stale`. An orphaned `Running` 
    ```powershell
    .\.venv\Scripts\python.exe 02_ETL\Python\scripts\etl_health_report.py --env test --format text
    ```
-3. **Explicitly abandon the stale batch and start a tracked retry (new `BatchID`):**
+3. **Explicitly abandon the stale batch and run a clean recovery batch (new `BatchID`):**
    ```powershell
-   .\.venv\Scripts\python.exe 02_ETL\Python\scripts\run_etl.py --env test --abandon-stale --retry-of <StaleBatchID>
+   .\.venv\Scripts\python.exe 02_ETL\Python\scripts\run_etl.py --env test --abandon-stale
    ```
    - The stale batch is marked `Status = 'Failed'`, `ErrorCode = 54001`, `StagingRetainedUntilUtc = NULL` (its staging rows are retained for forensics).
-   - A **new** `BatchID` is opened with `RetryOfBatchID = <StaleBatchID>` using the unchanged `ctl.Watermark` values.
+   - A **new** `BatchID` is opened using the unchanged `ctl.Watermark` values.
+   - *(Use `--retry-of <BatchID>` specifically when retrying a batch that is already in `Status IN ('Failed', 'Cancelled')`.)*
+
+### Recoverable State: "DW Published, Control Finalisation Pending"
+
+Because atomic warehouse publication commits `DE_FOOD_DW[_TEST]` immediately before `BatchLifecycleManager.finalise_batch_atomically()` commits `DE_FOOD_CONTROL[_TEST]`, a hard process kill (`SIGKILL` / `TerminateProcess` / host power loss) in that narrow millisecond window produces a **recoverable state** (requiring no Control schema changes):
+
+- **Observed state:** `dw.Dim*` and `dw.Fact*` already contain the committed, reconciled batch rows, while `ctl.BatchRun.Status = 'Running'` (or `'Failed'` on an application exception) and `ctl.Watermark` has **not** advanced (`0/14` updated).
+- **Next normal run behavior:** If the orphaned batch is still `Running`, the next normal run (or scheduled wrapper) refuses to start with exit code **`5`** (`ConcurrencyLockError`) and never auto-abandons it.
+- **Recovery procedure:** Confirm no live ETL process exists, then run `run_etl.py --env <env> --abandon-stale`. The orphaned batch is marked `Failed (54001)`, and the new batch re-extracts from the unchanged watermarks, verifies idempotently with **`0` duplicate dimension/fact rows** (`0` unnecessary inserts/updates), passes all 19 reconciliation checks, and advances all **14/14** watermarks cleanly.
 
 ---
 
@@ -82,4 +91,11 @@ Purge never runs implicitly during ETL loads and only deletes `BatchID`-scoped s
 
 ## 7. Scheduling Readiness Gate (Source Consistency)
 
-Under default `READ COMMITTED`, if OLTP writes commit into `DE_FOOD_SOURCE_DEV` between the end of extraction and the end-of-batch reconciliation queries, reconciliation compares the batch's staged snapshot against live source totals and will safely fail the batch (holding watermarks) rather than advancing watermarks with uncaptured rows. Production scheduling remains **NOT READY** until either `READ_COMMITTED_SNAPSHOT` / `SNAPSHOT` extraction isolation or cutoff-scoped reconciliation is explicitly approved.
+Under default `READ COMMITTED`, if OLTP writes commit into `DE_FOOD_SOURCE_DEV` between the end of extraction and the end-of-batch reconciliation queries, reconciliation compares the batch's staged snapshot against live source totals and will safely roll back the atomic DW publication transaction and fail the batch (holding watermarks) rather than publishing inconsistent data. Production scheduling remains **NOT READY** until either `READ_COMMITTED_SNAPSHOT` / `SNAPSHOT` extraction isolation or cutoff-scoped reconciliation is explicitly approved.
+
+---
+
+## 8. Known Limitation — `-1` (Unknown) Surrogate Keys on Unre-Extracted Historical Facts
+
+- All four mutable fact loaders (`FactPurchase`, `FactPurchaseReceipt`, `FactSales`, `FactDelivery`) detect changed dimension surrogate keys in their `UPDATE` predicates (`OR f.<Dim>Key <> r.<Dim>Key`), so any fact row that is **re-extracted** after a missing dimension arrives automatically self-heals from `-1` to the valid positive surrogate key.
+- **Limitation:** If a historical fact row landed with `-1` (Unknown) and its source transaction row is **never modified or re-extracted** in subsequent incremental batches, it will remain `-1` in `dw.Fact*` until either a `--full-reload` or a future standalone `-1` key backfill utility is executed.
