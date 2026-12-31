@@ -177,9 +177,9 @@
 | `DistributionCentreKey` | `d.DistributionCentreID` → `CentreCode` | **Fulfilling DC** (may differ from `so.DistributionCentreID`!) |
 | `CarrierKey` | `d.CarrierID` → `CarrierCode` | **`-2` (Customer Pickup / Unassigned)** when `NULL` |
 | `PlannedQuantity`, `DispatchedQuantity`, `DeliveredQuantity`, `ReturnedQuantity` | `dl.*` | Pass-through `DECIMAL(18,3)` |
-| `ShortQuantity` | Derived | `CASE WHEN d.DeliveryStatus = 'Cancelled' THEN 0 ELSE dl.DispatchedQuantity - dl.DeliveredQuantity - dl.ReturnedQuantity END` |
+| `ShortQuantity` | Derived (`DECIMAL(18,3) NULL`) | `Planned`/`Picking`/`Dispatched`/`InTransit`: `NULL`; `Cancelled`: `0`; `Delivered`/`PartiallyDelivered`/`Failed`/`Returned`: `dl.DispatchedQuantity - dl.DeliveredQuantity - dl.ReturnedQuantity` (quarantine `Failed`/`Returned` lines where `DeliveredAtUtc IS NULL` and `DeliveredQuantity <> 0`) |
 | `DispatchToDeliveryHours` | `d.DispatchedAtUtc`, `d.DeliveredAtUtc` | `CAST(DATEDIFF(MINUTE, d.DispatchedAtUtc, d.DeliveredAtUtc) AS DECIMAL(10,2)) / 60.0` (else `NULL`) |
-| `IsDeliveredOnTime`, `IsInFull`, `IsOTIF` | Derived `BIT` | Non-additive KPI flags (`NULL` or `0` when cancelled/not delivered) |
+| `IsDeliveredOnTime`, `IsInFull`, `IsOTIF` | Derived `BIT NULL` | Ordered 5-rule precedence per [ETL_DESIGN.md](ETL_DESIGN.md) Section 7 (Item 7): Deleted/Cancelled → `NULL`; Failed/Returned without `DeliveredAtUtc` → `NULL`/`0`/`0`; PartiallyDelivered without `DeliveredAtUtc` → `NULL`, `IsInFull` from line quantities, `IsOTIF = 0` when short / `NULL` when in-full; non-final → `NULL`; Delivered with `DeliveredAtUtc` → Sri Lanka (`Asia/Colombo`) business-date comparison |
 | `DeliveryNumber`, `OrderNumber`, `SalesOrderID`, `SalesOrderLineID`, `SourceDeliveryLineID`, `RouteCode`, `StopSequence`, `VehicleCode`, `LotNumber`, `DeliveryStatus`, `FailureReason`, `LineExceptionReason`, `ProofOfDeliveryRef`, `ReceivedByName`, `Is*Deleted` | `d.*`, `dl.*`, `v.VehicleCode`, `il.LotNumber` | Degenerate attributes (`VehicleCode`/`LotNumber` nullable) |
 
 ---

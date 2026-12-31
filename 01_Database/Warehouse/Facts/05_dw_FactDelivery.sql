@@ -57,7 +57,7 @@ BEGIN
         [DispatchedQuantity]      DECIMAL(18,3)        NOT NULL,
         [DeliveredQuantity]       DECIMAL(18,3)        NOT NULL,
         [ReturnedQuantity]        DECIMAL(18,3)        NOT NULL,
-        [ShortQuantity]           DECIMAL(18,3)        NOT NULL,
+        [ShortQuantity]           DECIMAL(18,3)        NULL,
         [DispatchToDeliveryHours] DECIMAL(10,2)        NULL,
         [IsDeliveredOnTime]       BIT                  NULL,
         [IsInFull]                BIT                  NULL,

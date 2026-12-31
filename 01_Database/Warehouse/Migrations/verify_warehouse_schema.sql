@@ -311,7 +311,7 @@ INSERT INTO @ExpCols VALUES
     (N'dw', N'FactDelivery', 33, N'DispatchedQuantity', N'decimal', 9, 18, 3, 0),
     (N'dw', N'FactDelivery', 34, N'DeliveredQuantity', N'decimal', 9, 18, 3, 0),
     (N'dw', N'FactDelivery', 35, N'ReturnedQuantity', N'decimal', 9, 18, 3, 0),
-    (N'dw', N'FactDelivery', 36, N'ShortQuantity', N'decimal', 9, 18, 3, 0),
+    (N'dw', N'FactDelivery', 36, N'ShortQuantity', N'decimal', 9, 18, 3, 1),
     (N'dw', N'FactDelivery', 37, N'DispatchToDeliveryHours', N'decimal', 9, 10, 2, 1),
     (N'dw', N'FactDelivery', 38, N'IsDeliveredOnTime', N'bit', 1, 1, 0, 1),
     (N'dw', N'FactDelivery', 39, N'IsInFull', N'bit', 1, 1, 0, 1),
