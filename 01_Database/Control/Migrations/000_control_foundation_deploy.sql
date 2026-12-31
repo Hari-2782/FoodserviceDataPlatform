@@ -53,11 +53,11 @@ BEGIN
     THROW 50002, @MismatchMsg, 1;
 END;
 
-/* --- Safety Gate 3: Hard allow-list — DE_FOOD_CONTROL ONLY --- */
-IF @ActualDb <> N'DE_FOOD_CONTROL'
+/* --- Safety Gate 3: Exact allow-list — DE_FOOD_CONTROL / DE_FOOD_CONTROL_TEST ONLY --- */
+IF @ActualDb NOT IN (N'DE_FOOD_CONTROL', N'DE_FOOD_CONTROL_TEST')
 BEGIN
     DECLARE @BlockedMsg NVARCHAR(400) =
-        N'SAFETY ABORT: Refusing to deploy Control DB foundation to [' + @ActualDb + N']. Only DE_FOOD_CONTROL is permitted.';
+        N'SAFETY ABORT: Refusing to deploy Control DB foundation to [' + @ActualDb + N']. Only DE_FOOD_CONTROL or DE_FOOD_CONTROL_TEST is permitted.';
     THROW 50003, @BlockedMsg, 1;
 END;
 

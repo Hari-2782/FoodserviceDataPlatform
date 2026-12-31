@@ -20,7 +20,7 @@ sequenceDiagram
     CLI->>CTL: 1. Create BatchRun (status=RUNNING)
     CLI->>CTL: 2. Read ctl.Watermark per source table
     CLI->>SRC: 3. Extract chunks (FULL_HASH / Composite WM / PK WM)
-    CLI->>STG: 4. Truncate target stg.* & bulk load chunks
+    CLI->>STG: 4. Append BatchID-scoped chunks into stg.* (never TRUNCATE)
     CLI->>STG: 5. Run DQ checks & detect core disappearances
     CLI->>CTL: Log ctl.DataQualityResult & ctl.RejectQuarantine
     CLI->>DW: 6. Upsert Dim* (SCD1 / Hybrid SCD1+2 / SCD2) in order
@@ -44,12 +44,12 @@ sequenceDiagram
 | `db.py` | Context-managed `pyodbc` connections with explicit `DB_NAME()` verification: read-only for `DE_FOOD_SOURCE_DEV`, write-allowed strictly for `DE_FOOD_DW` and `DE_FOOD_CONTROL`. Never touches `DE_FOOD_SOURCE`. |
 | `control.py` | `BatchRun` lifecycle, `Watermark` read/advance, `DataQualityResult` & `RejectQuarantine` writers. |
 | `extract.py` | Chunked extractors (`FULL_HASH`, `COMPOSITE_TS_PK`, `MONOTONIC_PK`) using deterministic `ORDER BY` + SHA-256 `RowHash` computation. |
-| `stage.py` | `stg.*` truncate + chunked `fast_executemany` load with explicit column types and `BatchID`. |
+| `stage.py` | `stg.*` BatchID-scoped chunked `fast_executemany` append (never `TRUNCATE`; failed batches kept indefinitely, succeeded batches purged after 7 days via separate purge command). |
 | `dq.py` | Pre-load staging DQ rules (nulls, duplicates, ranges, math, core disappearance detection). |
 | `dimensions.py` | Staged `UPDATE` + `INSERT` loaders for SCD1, SCD2, Hybrid SCD1+2, and inferred late-arriving stub hydration. |
 | `facts.py` | Historical event-date SCD2 key resolution + staged `UPDATE` + `INSERT` fact loaders (no unprotected `MERGE`). |
 | `reconcile.py` | Source-vs-DW row-count and monetary/quantity reconciliation against the 4 source `vw_*Reconciliation` views. |
-| `runner.py` | Dependency-ordered CLI entrypoint supporting `--pipeline`, `--dry-run`, `--full-reload`, and `--resume-from`. |
+| `runner.py` | Dependency-ordered CLI entrypoint supporting `--pipeline`, `--dry-run`, `--full-reload`, and `--retry-of <BatchID>` (retries always create a new `BatchID`). |
 
 ---
 
@@ -59,10 +59,9 @@ See [ADR-002](adr/ADR-002-incremental-extraction-hybrid.md) for trade-off detail
 
 | Table Group | Strategy | Watermark Predicate | Supporting Source Index |
 |---|---|---|---|
-| `core.DistributionCentre`, `core.Supplier`, `core.ProductCategory`, `core.Product`, `core.Customer`, `logistics.Carrier`, `logistics.Vehicle` | **`FULL_HASH`** | Extract full table; compute SHA-256 `RowHash` over business attributes (and split `RowHashScd1`/`RowHashScd2` for `DimCustomer`). | Clustered PK scan (tiny volume; `< 125K` rows even at full target scale). |
-| `sales.SalesOrder`, `sales.SalesOrderLine`, `procurement.PurchaseOrder`, `procurement.PurchaseOrderLine`, `procurement.PurchaseReceipt`, `procurement.PurchaseReceiptLine`, `logistics.Delivery`, `logistics.DeliveryLine` | **`COMPOSITE_TS_PK`** | `(ModifiedAtUtc > @WM - @Lookback) OR (ModifiedAtUtc = @WM - @Lookback AND PK > @LastPK)` with default **`@Lookback = 300s`** (5 min overlap). | Existing `IX_*_ModifiedAtUtc (ModifiedAtUtc, <PK>)` indexes. |
-| `inventory.InventoryTransaction`, `logistics.DeliveryEvent` | **`MONOTONIC_PK`** | `PK > @LastPK` (append-only immutable ledger/event streams). | Clustered PK seek. |
-| `inventory.InventoryLot` | **`COMPOSITE_TS_PK`** (`CreatedAtUtc`) | `(CreatedAtUtc >= @WM - @Lookback)` (append-only lot creation). | Clustered PK / filtered lookup. |
+| `core.DistributionCentre`, `core.Supplier`, `core.Product` *(joins `ProductCategory`, `Supplier`)*, `core.Customer` *(joins `DistributionCentre`)*, `logistics.Carrier` | **`FULL_HASH`** | Extract full table; compute SHA-256 `RowHash` over business attributes (and split `RowHashScd1`/`RowHashScd2` for `DimCustomer`). | Clustered PK scan (tiny volume; `< 125K` rows even at full target scale). |
+| `sales.SalesOrder`, `sales.SalesOrderLine`, `procurement.PurchaseOrder`, `procurement.PurchaseOrderLine`, `procurement.PurchaseReceipt`, `procurement.PurchaseReceiptLine`, `logistics.Delivery`, `logistics.DeliveryLine` *(joins `Vehicle`, `InventoryLot`)* | **`COMPOSITE_TS_PK`** | `ModifiedAtUtc >= DATEADD(SECOND, -@Lookback, @WM)` with default **`@Lookback = 300s`** (5 min overlap); zero-lookback predicate when `@Lookback = 0`: `(ModifiedAtUtc > @WM) OR (ModifiedAtUtc = @WM AND PK > @LastPK)`; full extract when `@WM IS NULL`. | Existing `IX_*_ModifiedAtUtc (ModifiedAtUtc, <PK>)` indexes. |
+| `inventory.InventoryTransaction` *(joins `InventoryLot`)* | **`MONOTONIC_PK`** | `InventoryTransactionID > @LastPK` (append-only immutable ledger; `logistics.DeliveryEvent` deferred). | Clustered PK seek. |
 
 ### Explicitly Documented Source-Timestamp Limitations & Consistency Strategy
 1. **`core.*` tables lack `ModifiedAtUtc`, `RowVer`, and `IsDeleted`:** Timestamp extraction **cannot** detect updates or deletes on core masters. Full extract + hash diff handles updates; disappearance detection quarantines missing keys without deleting DW rows.
@@ -104,7 +103,7 @@ Approved Decision #10 mandates **explicit two-step staged `UPDATE` + `INSERT`** 
 
 - **Transaction scope:**
   - `ctl.BatchRun` start/finish updates commit immediately in `DE_FOOD_CONTROL` so crashes remain visible.
-  - Each `stg.*` table loads in chunked committed batches (`10K–25K` rows) after a safe `TRUNCATE`.
+  - Each `stg.*` table loads in chunked committed `BatchID`-scoped appends (`10K–25K` rows, never `TRUNCATE`). Failed batches are retained indefinitely; succeeded batches become eligible for `BatchID`-scoped purge after 7 days via a separate purge command.
   - Each `dw.Dim*` executes its staged `UPDATE` + `INSERT` steps in **one explicit transaction per dimension**.
   - Each `dw.Fact*` executes its staged `UPDATE` + `INSERT` in bounded chunks (`10K–25K` rows/txn) to keep SQL Server's 5 GB memory pool and transaction logs comfortable.
   - `ctl.Watermark` advances **only after** `reconcile.py` returns zero critical errors.
@@ -119,14 +118,15 @@ Approved Decision #10 mandates **explicit two-step staged `UPDATE` + `INSERT`** 
 | Gate | Example Rules | Action on Failure |
 |---|---|---|
 | **Staging completeness** | Zero duplicate natural keys within batch; required columns non-null | Quarantine row (`DUPLICATE_KEY` / `DQ_VIOLATION`); abort on `CRITICAL`. |
-| **Core disappearance** | Previously loaded `core.*` key absent from current full extract | Keep DW row untouched; log `CORE_DISAPPEARANCE` (`WARNING`). |
+| **Core disappearance** | Previously loaded `core.*` key absent from current full extract | Keep DW row untouched; quarantine as `CoreDisappearance` (`Warning` if `<= 5%`, `Critical` batch failure if `> 5%` of dimension rows missing). |
 | **Domain rules** | `OrderedQuantity > 0`; `Received = Accepted + Rejected`; `Gross - Discount = Net`; `UnitCost >= 0`; `UnitPrice >= 0` | Quarantine offending row; fail on `CRITICAL`. |
 | **Referential integrity** | Zero orphan surrogate FKs (`-1` allowed only with logged `WARNING`; inferred stubs tracked) | Log `LATE_ARRIVING` / `ORPHAN_FK`. |
 | **Source-to-DW reconciliation** | Exact row-count & sum parity between `DE_FOOD_SOURCE_DEV` (including the 4 `vw_*Reconciliation` views) and `dw.Fact*` (`IsDeleted=0` filtered consistently) | Hold `ctl.Watermark`, record `ctl.DataQualityResult`, mark `BatchRun = FAILED`. |
 
 ---
 
-## 7. Unresolved Questions for Phase 4.2B+
-1. Should `FactInventoryDailySnapshot` capture once per day at `00:00 UTC` or end-of-business local (`Asia/Colombo`) when eventually implemented?
-2. Should `stg.*` retain the last failed batch indefinitely or purge after N days / next successful batch?
-3. What exact `ERROR`/`WARNING` threshold should `CORE_DISAPPEARANCE` use before failing a batch (e.g., `> 5%` of dimension rows missing = `CRITICAL` abort)?
+## 7. Resolved Operational Decisions (Phase 4.2B / Phase 8)
+1. **Inventory snapshot cutover:** `Asia/Colombo` business-day cutover with UTC timestamps stored (physical `FactInventoryDailySnapshot` implementation deferred).
+2. **Staging retention:** Failed batches are retained indefinitely; succeeded batches are eligible for `BatchID`-scoped purge after 7 days via a separate purge command (never `TRUNCATE`).
+3. **Core disappearance threshold:** Missing core keys are quarantined in `ctl.RejectQuarantine` without deleting dimension rows; `> 5%` missing in a dimension table triggers a `Critical` batch failure.
+4. **Deferred entities & retries:** `logistics.DeliveryEvent` extraction is deferred; failed batches are always retried by creating a new `BatchID` (`RetryOfBatchID`), never resumed in place.
