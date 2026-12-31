@@ -130,3 +130,57 @@ Approved Decision #10 mandates **explicit two-step staged `UPDATE` + `INSERT`** 
 2. **Staging retention:** Failed batches are retained indefinitely; succeeded batches are eligible for `BatchID`-scoped purge after 7 days via a separate purge command (never `TRUNCATE`).
 3. **Core disappearance threshold:** Missing core keys are quarantined in `ctl.RejectQuarantine` without deleting dimension rows; `> 5%` missing in a dimension table triggers a `Critical` batch failure.
 4. **Deferred entities & retries:** `logistics.DeliveryEvent` extraction is deferred; failed batches are always retried by creating a new `BatchID` (`RetryOfBatchID`), never resumed in place.
+
+### Phase 8B.2 Approved `FactDelivery` KPI & Timezone Decisions
+
+5. **`dw.FactDelivery.ShortQuantity` nullability & formula (migration deferred to pre-Phase 8B.5):**
+   - `dw.FactDelivery.ShortQuantity` will be nullable (`DECIMAL(18,3) NULL`).
+   - Formula for final delivery statuses (`Delivered`, `PartiallyDelivered`, `Failed`, `Returned`):
+     `ShortQuantity = DispatchedQuantity - DeliveredQuantity - ReturnedQuantity`
+   - Status semantics:
+     - `Planned`, `Picking`, `Dispatched`, `InTransit`: `NULL` (shortage is not yet determined).
+     - `Cancelled`: `0`.
+     - `Delivered`, `PartiallyDelivered`, `Failed`, `Returned`: calculated using the formula above.
+   - **Failed / Returned source validation rule:** For a `Failed` or `Returned` delivery line with `DeliveredAtUtc IS NULL`, `DeliveredQuantity` must be `0` (confirmed against `DE_FOOD_SOURCE_DEV`: `0` of `179` `Failed` lines and `0` of `126` `Returned` lines have `DeliveredQuantity > 0`). If a source record violates this rule (`DeliveredQuantity <> 0`), quarantine the line in `ctl.RejectQuarantine` rather than silently calculating a misleading shortage or KPI.
+   - *Implementation status:* The additive `ALTER TABLE` migration and `verify_warehouse_schema.sql` update are **not yet implemented** and will be executed as a controlled pre-Phase 8B.5 change.
+
+6. **Source investigation — why `PartiallyDelivered` has `DeliveredAtUtc IS NULL`:**
+   - `logistics.usp_ConfirmDelivery` intentionally assigns `DeliveredAtUtc = @NowUtc` **only** when `@OutcomeStatus = 'Delivered'`, leaving `DeliveredAtUtc` `NULL` for `PartiallyDelivered`, `Failed`, and `Returned` (consistent with `CK_Delivery_DeliveredTimestamp` on `logistics.Delivery`).
+   - Although `usp_ConfirmDelivery` appends a header-level `logistics.DeliveryEvent` row with `EventStatus = 'PartiallyDelivered'`, that event is at delivery-header grain (no `DeliveryLineID`), is stamped at confirmation time rather than historical line-level delivery time, and `logistics.DeliveryEvent` is deferred from Phase 8 extraction.
+   - **Classification:** Intentional source behaviour — **not** a data-generator defect. Do **not** substitute `DeliveryEvent.OccurredAtUtc` for a line-level actual delivery timestamp.
+
+7. **`FactDelivery` KPI ordered precedence (`IsDeliveredOnTime`, `IsInFull`, `IsOTIF`):**
+   Earlier rules take strict priority over later rules:
+   - **Rule 1 — Deleted and Cancelled records:** For a deleted delivery (`IsDeliveryDeleted = 1`), deleted delivery line (`IsLineDeleted = 1`), or `Cancelled` delivery:
+     - `IsDeliveredOnTime = NULL`, `IsInFull = NULL`, `IsOTIF = NULL`
+     - Takes precedence even if `DeliveredAtUtc` is populated.
+   - **Rule 2 — `Failed` and `Returned` deliveries without a completion timestamp (`DeliveredAtUtc IS NULL`):**
+     - `IsDeliveredOnTime = NULL`, `IsInFull = 0`, `IsOTIF = 0`
+     - If a `Failed` or `Returned` line has `DeliveredQuantity <> 0`, quarantine the line in `ctl.RejectQuarantine` rather than silently calculating misleading KPIs.
+   - **Rule 3 — `PartiallyDelivered` without a completion timestamp (`DeliveredAtUtc IS NULL`):**
+     - `IsDeliveredOnTime = NULL` (actual completion time is unknown; do not substitute `DeliveryEvent.OccurredAtUtc`).
+     - `IsInFull = 1` only when `DispatchedQuantity > 0`, `DeliveredQuantity = DispatchedQuantity`, and `ReturnedQuantity = 0`; otherwise `IsInFull = 0`.
+     - `IsOTIF = 0` when `IsInFull = 0` (a short line is definitively not OTIF regardless of arrival time).
+     - `IsOTIF = NULL` when `IsInFull = 1` (line was in full, but timeliness cannot be established).
+   - **Rule 4 — Other non-final statuses without a completion timestamp (`Planned`, `Picking`, `Dispatched`, `InTransit`):**
+     - `IsDeliveredOnTime = NULL`, `IsInFull = NULL`, `IsOTIF = NULL`
+   - **Rule 5 — Completed deliveries with a valid completion timestamp (`DeliveryStatus = 'Delivered'` and `DeliveredAtUtc IS NOT NULL`):**
+     - `IsDeliveredOnTime = 1` when `CAST((DeliveredAtUtc AT TIME ZONE 'UTC') AT TIME ZONE 'Sri Lanka Standard Time' AS DATE) <= PlannedDeliveryDate`; otherwise `0`.
+     - `IsInFull = 1` only when `DispatchedQuantity > 0`, `DeliveredQuantity = DispatchedQuantity`, and `ReturnedQuantity = 0`; otherwise `IsInFull = 0`.
+     - `IsOTIF = 1` only when `IsDeliveredOnTime = 1` and `IsInFull = 1`; otherwise `0`.
+
+8. **`PlannedDeliveryDate` business-calendar timezone rule:**
+   - `PlannedDeliveryDate` is a Sri Lanka business-calendar `DATE` (`Asia/Colombo`, SQL Server timezone `'Sri Lanka Standard Time'`, UTC+05:30).
+   - Always convert UTC delivery timestamps (`DeliveredAtUtc`) to `'Sri Lanka Standard Time'` (`Asia/Colombo`) before comparing against `PlannedDeliveryDate`.
+
+9. **Reporting implications for `NULL` (unknown) OTIF:**
+   - `IsOTIF = NULL` on non-cancelled, active final deliveries represents an **unknown outcome**, **not** a pass or a failure. Never classify unknown OTIF rows as successes or failures.
+   - Observed baseline in `DE_FOOD_SOURCE_DEV` (`2,607` total delivery lines):
+     - `111` `PartiallyDelivered` deliveries spanning `545` delivery lines: `434` lines are in-full with unknown timeliness (`IsOTIF = NULL`), and `111` lines are short (`IsInFull = 0`, `IsOTIF = 0` — definite OTIF failures).
+     - `90` `Cancelled` lines are excluded from KPI evaluation (`IsOTIF = NULL`).
+     - `2,083` lines have known OTIF outcomes (`1,667` `Delivered` + `305` `Failed`/`Returned` + `111` short `PartiallyDelivered`).
+     - `434` lines have unknown OTIF outcomes — approximately **`17.2%`** of the `2,517` non-cancelled lines (`16.6%` of all `2,607` lines).
+   - Downstream `mart` and BI reporting must expose three metrics side by side so excluded lines remain visible and the OTIF rate is never misleading:
+     - **Known-outcome OTIF rate** (evaluated strictly over rows where `IsOTIF IS NOT NULL`).
+     - **`UnknownOTIFLineCount`** (active, non-cancelled final delivery lines with `IsOTIF IS NULL`).
+     - **`UnknownOTIFPct`** (`UnknownOTIFLineCount` as a percentage of active, non-cancelled delivery lines).
