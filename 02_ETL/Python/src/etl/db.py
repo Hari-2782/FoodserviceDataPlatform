@@ -12,6 +12,7 @@ from .config import (
     ALLOWED_SOURCE_DATABASES,
     ALLOWED_TEST_CONTROL_DATABASES,
     ALLOWED_TEST_DW_DATABASES,
+    ALLOWED_TEST_SOURCE_DATABASES,
     BLOCKED_ALWAYS_DATABASES_UPPER,
     ConnectionRole,
     EtlSettings,
@@ -56,9 +57,12 @@ def verify_database_gate(
                 "SAFETY ABORT: Source role is strictly read-only; write access refused.",
                 error_code=50003,
             )
-        if actual_db not in ALLOWED_SOURCE_DATABASES:
+        allowed_src = (
+            ALLOWED_TEST_SOURCE_DATABASES if settings.env == "test" else ALLOWED_SOURCE_DATABASES
+        )
+        if actual_db not in allowed_src:
             raise SafetyAbortError(
-                f"SAFETY ABORT: Source database '{actual_db}' is not in {sorted(ALLOWED_SOURCE_DATABASES)}.",
+                f"SAFETY ABORT: Source database '{actual_db}' is not in {sorted(allowed_src)} for env='{settings.env}'.",
                 error_code=50003,
             )
     elif role == "dw":

@@ -145,6 +145,18 @@ def test_test_env_rejects_production_dw_target():
         EtlSettings(env="test", pipeline=EtlPipelineConfig.model_validate(base))
 
 
+def test_bench_test_source_allowed_only_in_test_env():
+    base = load_etl_settings(env="test").pipeline.model_dump()
+    base["environments"]["test"]["source_database"] = "DE_FOOD_SOURCE_BENCH_TEST"
+    s_test = EtlSettings(env="test", pipeline=EtlPipelineConfig.model_validate(base))
+    assert s_test.databases.source_database == "DE_FOOD_SOURCE_BENCH_TEST"
+
+    base_dev = load_etl_settings(env="dev").pipeline.model_dump()
+    base_dev["environments"]["dev"]["source_database"] = "DE_FOOD_SOURCE_BENCH_TEST"
+    with pytest.raises(SafetyAbortError, match="not in allowed source databases"):
+        EtlSettings(env="dev", pipeline=EtlPipelineConfig.model_validate(base_dev))
+
+
 def test_sql_auth_mode_requires_all_role_credentials():
     pipeline = load_etl_settings(env="test").pipeline
     with pytest.raises(ConfigurationError, match="SQL Authentication requires"):

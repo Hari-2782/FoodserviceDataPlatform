@@ -31,6 +31,9 @@ BLOCKED_ALWAYS_DATABASES_UPPER: frozenset[str] = frozenset(
     db.upper() for db in BLOCKED_ALWAYS_DATABASES
 )
 ALLOWED_SOURCE_DATABASES: frozenset[str] = frozenset({"DE_FOOD_SOURCE_DEV"})
+ALLOWED_TEST_SOURCE_DATABASES: frozenset[str] = frozenset(
+    {"DE_FOOD_SOURCE_DEV", "DE_FOOD_SOURCE_BENCH_TEST"}
+)
 ALLOWED_TEST_DW_DATABASES: frozenset[str] = frozenset({"DE_FOOD_DW_TEST"})
 ALLOWED_TEST_CONTROL_DATABASES: frozenset[str] = frozenset({"DE_FOOD_CONTROL_TEST"})
 ALLOWED_DEV_DW_DATABASES: frozenset[str] = frozenset({"DE_FOOD_DW"})
@@ -116,10 +119,13 @@ class EtlSettings(BaseModel):
         for db in (dbs.source_database, dbs.dw_database, dbs.control_database):
             if db.strip().upper() in BLOCKED_ALWAYS_DATABASES_UPPER:
                 raise SafetyAbortError(f"SAFETY ABORT: Database '{db}' is permanently blocked.")
-        if dbs.source_database not in ALLOWED_SOURCE_DATABASES:
+        allowed_sources = (
+            ALLOWED_TEST_SOURCE_DATABASES if self.env == "test" else ALLOWED_SOURCE_DATABASES
+        )
+        if dbs.source_database not in allowed_sources:
             raise SafetyAbortError(
                 f"SAFETY ABORT: Source database '{dbs.source_database}' is not in "
-                f"ALLOWED_SOURCE_DATABASES ({sorted(ALLOWED_SOURCE_DATABASES)})."
+                f"allowed source databases for env='{self.env}' ({sorted(allowed_sources)})."
             )
         if self.env == "test":
             if dbs.dw_database not in ALLOWED_TEST_DW_DATABASES:
