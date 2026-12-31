@@ -321,16 +321,21 @@ class StagingPipeline:
         watermarks: list[WatermarkState],
         full_reload: bool = False,
         dry_run: bool = False,
+        src_conn: pyodbc.Connection | None = None,
     ) -> ExtractionSummary:
-        """Run extraction & BatchID-scoped staging across all 10 targets (all 14 watermarks)."""
+        """Run extraction & BatchID-scoped staging across all 10 targets (all 14 watermarks).
+
+        When ``src_conn`` is provided by the caller (e.g., an active SNAPSHOT transaction),
+        all extraction queries share that connection without closing or committing it.
+        """
         wm_by_key = self._index_watermarks(watermarks)
         summary = ExtractionSummary(batch_id=batch.batch_id)
 
-        with self.db_manager.connect("source", allow_write=False, autocommit=True) as src_conn:
+        def _run_with_source(active_src_conn: pyodbc.Connection) -> None:
             with self.db_manager.connect("dw", allow_write=not dry_run, autocommit=False) as dw_conn:
                 for spec in self.specs:
                     metrics, updates = self.extract_and_stage_target(
-                        src_conn=src_conn,
+                        src_conn=active_src_conn,
                         dw_conn=dw_conn,
                         batch=batch,
                         spec=spec,
@@ -342,5 +347,11 @@ class StagingPipeline:
                     summary.total_rows_extracted += metrics.rows_extracted
                     summary.total_rows_staged += metrics.rows_staged
                     summary.watermark_updates.extend(updates)
+
+        if src_conn is not None:
+            _run_with_source(src_conn)
+        else:
+            with self.db_manager.connect("source", allow_write=False, autocommit=True) as owned_src_conn:
+                _run_with_source(owned_src_conn)
 
         return summary

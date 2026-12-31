@@ -19,6 +19,8 @@ param(
 
     [switch]$DryRun,
 
+    [switch]$FullReload,
+
     [string]$LogDir = ""
 )
 
@@ -66,6 +68,7 @@ function Write-StatusJson {
         wrapper_pid      = $PID
         child_pid        = $ChildPid
         dry_run          = [bool]$DryRun
+        full_reload      = [bool]$FullReload
         message          = $Message
     }
     $payload | ConvertTo-Json -Depth 4 | Set-Content -Path $StatusFile -Encoding UTF8
@@ -83,12 +86,15 @@ if (-not (Test-Path $PythonExe)) {
 
 # Build safe argument list: NEVER pass production-write unlock or automatic stale-batch abandonment
 $argParts = @("`"$RunnerScript`"", "--env", $Env, "--pipeline", $Pipeline)
+if ($FullReload) {
+    $argParts += "--full-reload"
+}
 if ($DryRun) {
     $argParts += "--dry-run"
 }
 $argString = $argParts -join " "
 
-Write-WrapperLog -Level "INFO" -Message ("Starting ETL wrapper: env={0} pipeline={1} timeout={2}s dry_run={3}" -f $Env, $Pipeline, $TimeoutSeconds, [bool]$DryRun)
+Write-WrapperLog -Level "INFO" -Message ("Starting ETL wrapper: env={0} pipeline={1} timeout={2}s dry_run={3} full_reload={4}" -f $Env, $Pipeline, $TimeoutSeconds, [bool]$DryRun, [bool]$FullReload)
 
 $proc = $null
 $exitCode = 1

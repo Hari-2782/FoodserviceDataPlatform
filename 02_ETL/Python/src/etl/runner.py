@@ -138,10 +138,35 @@ class EtlOrchestrator:
                 abandon_stale=abandon_stale,
             )
             metrics = BatchMetrics()
+            use_source_snapshot = bool(self.settings.pipeline.use_source_snapshot_isolation)
+            src_snap_ctx = None
+            src_snap_conn = None
             try:
+                if use_source_snapshot:
+                    # Open with autocommit=True so verify_database_gate() does not start an implicit
+                    # READ COMMITTED transaction, then set SNAPSHOT before switching autocommit=False.
+                    src_snap_ctx = self.db_manager.connect("source", allow_write=False, autocommit=True)
+                    src_snap_conn = src_snap_ctx.__enter__()
+                    snap_cur = src_snap_conn.cursor()
+                    try:
+                        snap_cur.execute("SET TRANSACTION ISOLATION LEVEL SNAPSHOT;")
+                    finally:
+                        snap_cur.close()
+                    src_snap_conn.autocommit = False
+                    self.logger.info(
+                        "Activated source SNAPSHOT isolation transaction for extraction and reconciliation.",
+                        step="INIT",
+                        batch_id=batch.batch_id,
+                        source_snapshot_isolation=True,
+                    )
+
                 # 1. Extract & Stage (committed BatchID-scoped outside DW publication txn)
                 extraction = self.staging.extract_and_stage_all(
-                    batch=batch, watermarks=watermarks, full_reload=full_reload, dry_run=False
+                    batch=batch,
+                    watermarks=watermarks,
+                    full_reload=full_reload,
+                    dry_run=False,
+                    src_conn=src_snap_conn,
                 )
                 metrics.rows_extracted = extraction.total_rows_extracted
                 metrics.rows_staged = extraction.total_rows_staged
@@ -174,10 +199,15 @@ class EtlOrchestrator:
 
                         _invoke_hook(after_facts_hook, batch.batch_id, dw_pub_conn)
 
-                        with self.db_manager.connect("source", allow_write=False, autocommit=True) as src_ro:
+                        if src_snap_conn is not None:
                             recon_summary = self.reconciler.reconcile_batch(
-                                lock_conn, batch=batch, src_conn=src_ro, dw_conn=dw_pub_conn
+                                lock_conn, batch=batch, src_conn=src_snap_conn, dw_conn=dw_pub_conn
                             )
+                        else:
+                            with self.db_manager.connect("source", allow_write=False, autocommit=True) as src_ro:
+                                recon_summary = self.reconciler.reconcile_batch(
+                                    lock_conn, batch=batch, src_conn=src_ro, dw_conn=dw_pub_conn
+                                )
 
                         # Commit DW publication ONLY after all dims, facts, and 19 recon checks pass
                         dw_pub_conn.commit()
@@ -187,6 +217,16 @@ class EtlOrchestrator:
                         except Exception:
                             pass
                         raise
+
+                # Release source SNAPSHOT transaction immediately after reconciliation & DW commit
+                # to minimize tempdb version-store retention (never hold across control finalisation).
+                if src_snap_conn is not None:
+                    try:
+                        src_snap_conn.commit()
+                    finally:
+                        src_snap_ctx.__exit__(None, None, None)
+                        src_snap_ctx = None
+                        src_snap_conn = None
 
                 if after_dw_commit_hook is not None:
                     after_dw_commit_hook(batch.batch_id)
@@ -209,6 +249,11 @@ class EtlOrchestrator:
                     finalisation=finalisation,
                 )
             except Exception as exc:
+                if src_snap_conn is not None:
+                    try:
+                        src_snap_conn.rollback()
+                    except Exception:
+                        pass
                 # If not already marked Failed inside finalise_batch_atomically, persist Failed now
                 err_code = extract_sql_error_code(exc) or getattr(exc, "error_code", None) or 54020
                 try:
@@ -224,6 +269,11 @@ class EtlOrchestrator:
                     pass
                 raise
             finally:
+                if src_snap_ctx is not None:
+                    try:
+                        src_snap_ctx.__exit__(None, None, None)
+                    except Exception:
+                        pass
                 self.lifecycle.release_lock(lock_conn)
 
     def purge_staging(self, *, dry_run: bool = True) -> PurgeSummary:

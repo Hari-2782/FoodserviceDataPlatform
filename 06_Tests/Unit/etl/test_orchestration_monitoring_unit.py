@@ -143,9 +143,12 @@ def test_scheduler_wrapper_and_task_definition_safety_invariants():
     assert "--allow-production-writes" not in wrapper_code
     assert "--abandon-stale" not in wrapper_code
     assert "124" in wrapper_code  # timeout exit code
+    assert "-FullReload" in wrapper_code or "$FullReload" in wrapper_code
+    assert "--full-reload" in wrapper_code
 
     reg_code = _strip_ps_comments((REPO_ROOT / "05_Deployment" / "Scheduler" / "register_etl_scheduled_task.ps1").read_text(encoding="utf-8"))
     assert "IgnoreNew" in reg_code
     assert "StartWhenAvailable" in reg_code
     assert "--allow-production-writes" not in reg_code
     assert "--abandon-stale" not in reg_code
+    assert "$FullReload" in reg_code

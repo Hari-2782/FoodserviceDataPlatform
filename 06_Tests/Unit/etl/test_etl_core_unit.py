@@ -157,6 +157,16 @@ def test_bench_test_source_allowed_only_in_test_env():
         EtlSettings(env="dev", pipeline=EtlPipelineConfig.model_validate(base_dev))
 
 
+def test_source_snapshot_isolation_defaults_off_and_is_configurable():
+    default_settings = load_etl_settings(env="test")
+    assert default_settings.pipeline.use_source_snapshot_isolation is False
+
+    raw = default_settings.pipeline.model_dump()
+    raw["use_source_snapshot_isolation"] = True
+    enabled_settings = EtlSettings(env="test", pipeline=EtlPipelineConfig.model_validate(raw))
+    assert enabled_settings.pipeline.use_source_snapshot_isolation is True
+
+
 def test_sql_auth_mode_requires_all_role_credentials():
     pipeline = load_etl_settings(env="test").pipeline
     with pytest.raises(ConfigurationError, match="SQL Authentication requires"):

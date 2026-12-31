@@ -95,7 +95,34 @@ Under default `READ COMMITTED`, if OLTP writes commit into `DE_FOOD_SOURCE_DEV` 
 
 ---
 
-## 8. Known Limitation — `-1` (Unknown) Surrogate Keys on Unre-Extracted Historical Facts
+## 8. Nightly `--full-reload` Option (Drift Closure & SCD2-Safe Reconciliation)
+
+When timestamp-based incremental watermarks (`COMPOSITE_TS_PK`, `LookbackSeconds = 300`) are used without SQL Server Change Tracking, a late-committing OLTP transaction whose `ModifiedAtUtc` is older than 300s and modifies only a non-reconciled column (e.g., `SalesOrder.OrderStatus`) can leave silent drift until a full reload runs.
+
+### Wrapper Invocation
+```powershell
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
+  -File 02_ETL\Python\scripts\scheduled_etl_wrapper.ps1 -Env test -FullReload
+```
+- The `-FullReload` switch passes `--full-reload` to `run_etl.py` and records `"full_reload": true` in `08_Logs/scheduler_status_<env>.json`.
+- Safety invariants remain unchanged: the wrapper **never** passes `--allow-production-writes` or `--abandon-stale`.
+- Optional task-definition support is available in `05_Deployment\Scheduler\register_etl_scheduled_task.ps1 -FullReload` (not registered; scheduling remains **NOT READY** until source isolation is approved).
+
+### Verified Behaviour & Observed Timings (Phase 11)
+| Volume | Rows Staged | Total Time | Extract + Stage | Dims | Facts | DW Log Delta |
+|---|---:|---:|---:|---:|---:|---:|
+| **1x** (`16,652` source rows) | 11,993 | **3.29 s** (`3,293 ms`) | 1,244 ms | 81 ms | 1,410 ms | +8.85 MiB |
+| **10x** (`108,690+` fact rows) | 109,734 | **17.51 s** (`17,513 ms`) | 10,029 ms | 249 ms | 5,517 ms | +80.61 MiB |
+
+- **Preserves SCD Type 2 history:** Verified that `DimProduct` retains all closed historical versions (`IsCurrent = 0`) and current versions (`IsCurrent = 1`) with zero duplicate versions, and historical `FactSales` rows retain their original v1 surrogate keys.
+- **Corrects late updates & `-1` keys:** Re-extracts all rows, detects changed `RowHash` values (including non-reconciled columns missed beyond the 300s lookback), and self-heals any `-1` surrogate keys whose dimension has since arrived.
+- **Soft vs. Hard Deletes:**
+  - **Soft deletes (`IsDeleted = 1`):** Propagated cleanly on both incremental and `--full-reload` runs (`dw.FactSales.IsOrderDeleted` / `IsLineDeleted = 1`), provided source header totals are reconciled (otherwise `sales.vw_SalesOrderReconciliation` fails source reconciliation).
+  - **Hard deletes (physical `DELETE`):** **Not supported** by upsert-only fact loaders (`UPDATE` + `INSERT`). A physically deleted transactional row leaves an orphan in `dw.Fact*` that fails reconciliation on **both** incremental and `--full-reload` runs and requires manual remediation (or future Change Tracking delete handling). Physically deleted core dimension rows trigger `CoreDisappearance` DQ (`> 5%` critical block) and are never auto-deleted from `dw.Dim*`.
+
+---
+
+## 9. Known Limitation — `-1` (Unknown) Surrogate Keys on Unre-Extracted Historical Facts
 
 - All four mutable fact loaders (`FactPurchase`, `FactPurchaseReceipt`, `FactSales`, `FactDelivery`) detect changed dimension surrogate keys in their `UPDATE` predicates (`OR f.<Dim>Key <> r.<Dim>Key`), so any fact row that is **re-extracted** after a missing dimension arrives automatically self-heals from `-1` to the valid positive surrogate key.
 - **Limitation:** If a historical fact row landed with `-1` (Unknown) and its source transaction row is **never modified or re-extracted** in subsequent incremental batches, it will remain `-1` in `dw.Fact*` until either a `--full-reload` or a future standalone `-1` key backfill utility is executed.

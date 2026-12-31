@@ -75,6 +75,7 @@ class EtlPipelineConfig(BaseModel):
     default_lookback_seconds: int = Field(default=300, ge=0, le=86400)
     core_disappearance_critical_pct: float = Field(default=5.0, gt=0.0, le=100.0)
     staging_retention_days: int = Field(default=7, ge=1, le=365)
+    use_source_snapshot_isolation: bool = Field(default=False)
     retry: RetryPolicy = Field(default_factory=RetryPolicy)
     environments: dict[EtlEnvironment, EnvironmentDatabases]
 

@@ -23,6 +23,8 @@ param(
 
     [int]$TimeoutSeconds = 1800,
 
+    [switch]$FullReload,
+
     [switch]$Force
 )
 
@@ -37,6 +39,9 @@ if (-not (Test-Path $WrapperScript)) {
 }
 
 $actionArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$WrapperScript`" -Env $Env -TimeoutSeconds $TimeoutSeconds"
+if ($FullReload) {
+    $actionArgs += " -FullReload"
+}
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $actionArgs -WorkingDirectory $RepoRoot
 $trigger = New-ScheduledTaskTrigger -Daily -At $StartTime
 $settings = New-ScheduledTaskSettingsSet `

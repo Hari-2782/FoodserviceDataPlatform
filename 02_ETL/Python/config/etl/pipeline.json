@@ -6,6 +6,7 @@
   "default_lookback_seconds": 300,
   "core_disappearance_critical_pct": 5.0,
   "staging_retention_days": 7,
+  "use_source_snapshot_isolation": false,
   "retry": {
     "max_attempts": 3,
     "backoff_seconds": [1.0, 3.0, 9.0]
