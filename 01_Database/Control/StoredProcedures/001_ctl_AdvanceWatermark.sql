@@ -100,7 +100,7 @@ BEGIN
 
             IF @CurWatermarkUtc IS NOT NULL AND (
                 @NewWatermarkUtc < @CurWatermarkUtc
-                OR (@NewWatermarkUtc = @CurWatermarkUtc AND @CurSecondaryKey < ISNULL(@CurSecondaryKey, -9223372036854775808))
+                OR (@NewWatermarkUtc = @CurWatermarkUtc AND @NewSecondaryKey < ISNULL(@CurSecondaryKey, -9223372036854775808))
             )
                 THROW 53007, 'Watermark regression rejected for COMPOSITE_TS_PK.', 1;
         END

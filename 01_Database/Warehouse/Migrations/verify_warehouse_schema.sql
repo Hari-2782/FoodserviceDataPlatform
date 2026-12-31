@@ -15,10 +15,10 @@ SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 
 DECLARE @ActualDb SYSNAME = DB_NAME();
-IF @ActualDb <> N'DE_FOOD_DW'
+IF @ActualDb NOT IN (N'DE_FOOD_DW', N'DE_FOOD_DW_TEST')
 BEGIN
     DECLARE @DbMsg NVARCHAR(400) =
-        N'SAFETY ABORT: verify_warehouse_schema.sql targets DE_FOOD_DW only (connected: [' + @ActualDb + N']).';
+        N'SAFETY ABORT: verify_warehouse_schema.sql targets DE_FOOD_DW or DE_FOOD_DW_TEST only (connected: [' + @ActualDb + N']).';
     THROW 50003, @DbMsg, 1;
 END;
 

@@ -31,10 +31,10 @@ SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 
 DECLARE @ActualDb SYSNAME = DB_NAME();
-IF @ActualDb <> N'DE_FOOD_CONTROL'
+IF @ActualDb NOT IN (N'DE_FOOD_CONTROL', N'DE_FOOD_CONTROL_TEST')
 BEGIN
     DECLARE @DbMsg NVARCHAR(400) =
-        N'SAFETY ABORT: verify_control_schema.sql targets DE_FOOD_CONTROL only (connected: [' + @ActualDb + N']).';
+        N'SAFETY ABORT: verify_control_schema.sql targets DE_FOOD_CONTROL or DE_FOOD_CONTROL_TEST only (connected: [' + @ActualDb + N']).';
     THROW 50003, @DbMsg, 1;
 END;
 
@@ -518,8 +518,9 @@ ELSE IF @ProcDef NOT LIKE N'%UPDLOCK%'
      OR @ProcDef NOT LIKE N'%DataQualityResult%'
      OR @ProcDef NOT LIKE N'%THROW 53007%'
      OR @ProcDef NOT LIKE N'%ROLLBACK TRANSACTION%'
+     OR @ProcDef NOT LIKE N'%@NewSecondaryKey < ISNULL(@CurSecondaryKey%'
 BEGIN
-    PRINT N'PROC_DRIFT: [ctl].[usp_AdvanceWatermark] is missing required enforcement markers.';
+    PRINT N'PROC_DRIFT: [ctl].[usp_AdvanceWatermark] is missing required enforcement markers (including composite tie-break check).';
     SET @Issues += 1;
 END;
 

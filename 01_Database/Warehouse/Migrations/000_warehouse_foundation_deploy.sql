@@ -43,11 +43,11 @@ BEGIN
     THROW 50002, @MismatchMsg, 1;
 END;
 
-/* --- Safety Gate 3: Hard allow-list — DE_FOOD_DW ONLY --- */
-IF @ActualDb <> N'DE_FOOD_DW'
+/* --- Safety Gate 3: Exact allow-list — DE_FOOD_DW / DE_FOOD_DW_TEST ONLY --- */
+IF @ActualDb NOT IN (N'DE_FOOD_DW', N'DE_FOOD_DW_TEST')
 BEGIN
     DECLARE @BlockedMsg NVARCHAR(400) =
-        N'SAFETY ABORT: Refusing to deploy Warehouse foundation to [' + @ActualDb + N']. Only DE_FOOD_DW is permitted.';
+        N'SAFETY ABORT: Refusing to deploy Warehouse foundation to [' + @ActualDb + N']. Only DE_FOOD_DW or DE_FOOD_DW_TEST is permitted.';
     THROW 50003, @BlockedMsg, 1;
 END;
 
