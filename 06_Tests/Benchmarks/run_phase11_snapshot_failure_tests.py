@@ -67,14 +67,21 @@ def active_snapshot_txn_count(settings, *, session_id: int | None = None) -> int
         cur = conn.cursor()
         if session_id is not None:
             cur.execute(
-                "SELECT COUNT(*) FROM sys.dm_tran_active_snapshot_database_transactions "
-                "WHERE database_id = DB_ID('DE_FOOD_SOURCE_BENCH_TEST') AND session_id = ?;",
+                "SELECT COUNT(*) "
+                "FROM sys.dm_tran_active_snapshot_database_transactions AS s "
+                "JOIN sys.dm_exec_sessions AS es ON es.session_id = s.session_id "
+                "WHERE es.database_id = DB_ID('DE_FOOD_SOURCE_BENCH_TEST') "
+                "  AND s.is_snapshot = 1 "
+                "  AND s.session_id = ?;",
                 session_id,
             )
         else:
             cur.execute(
-                "SELECT COUNT(*) FROM sys.dm_tran_active_snapshot_database_transactions "
-                "WHERE database_id = DB_ID('DE_FOOD_SOURCE_BENCH_TEST');"
+                "SELECT COUNT(*) "
+                "FROM sys.dm_tran_active_snapshot_database_transactions AS s "
+                "JOIN sys.dm_exec_sessions AS es ON es.session_id = s.session_id "
+                "WHERE es.database_id = DB_ID('DE_FOOD_SOURCE_BENCH_TEST') "
+                "  AND s.is_snapshot = 1;"
             )
         n = int(cur.fetchone()[0])
         cur.close()
@@ -286,6 +293,7 @@ def run_scenario(name, settings, db_mgr, orch, install: Callable[[dict], Callabl
         tracked_spids = list(tr.source_spids)
 
     assert exc_info is not None, f"[{name}] injected failure did not surface"
+    assert "INJECTED" in exc_info, f"[{name}] unexpected non-injected exception: {exc_info}"
     assert probe["snapshot_txns_at_injection"] is not None and probe["snapshot_txns_at_injection"] >= 1, \
         f"[{name}] source snapshot transaction was not active at injection on DE_FOOD_SOURCE_BENCH_TEST"
     assert n_src >= 1 and closed, f"[{name}] source connection(s) not closed (tracked={n_src})"

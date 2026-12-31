@@ -1,9 +1,9 @@
 # Python ETL Pipeline Design (`DE_FOOD_SOURCE_DEV` → `DE_FOOD_DW`)
 
-- **Status:** Design approved (Phase 4.2A) — **NOT YET IMPLEMENTED**
-- **Target module path:** `02_ETL/Python/src/etl/` (reusing `02_ETL/Python/config/settings.py`)
-- **Control DB:** `DE_FOOD_CONTROL` (`ctl.*`)
-- **Related documents:** [DW_ARCHITECTURE.md](DW_ARCHITECTURE.md), [DIMENSIONAL_MODEL.md](DIMENSIONAL_MODEL.md), [SOURCE_TO_TARGET_MAPPING.md](SOURCE_TO_TARGET_MAPPING.md), [ADR-002](adr/ADR-002-incremental-extraction-hybrid.md), [ADR-003](adr/ADR-003-scd-policy.md)
+- **Status:** Implemented & verified on `TEST` (Phases 8B–11); **production deployment pending approval**
+- **Module path:** `02_ETL/Python/src/etl/` (**deliberately separate** from datagen `02_ETL/Python/config/settings.py`)
+- **Control DB:** `DE_FOOD_CONTROL[_TEST]` (`ctl.*`)
+- **Related documents:** [DW_ARCHITECTURE.md](DW_ARCHITECTURE.md), [DIMENSIONAL_MODEL.md](DIMENSIONAL_MODEL.md), [SOURCE_TO_TARGET_MAPPING.md](SOURCE_TO_TARGET_MAPPING.md), [ADR-002](adr/ADR-002-incremental-extraction-hybrid.md)–[ADR-011](adr/ADR-011-factdelivery-otif-semantics.md)
 
 ---
 
@@ -36,20 +36,20 @@ sequenceDiagram
 
 ---
 
-## 2. Proposed Module Layout (`02_ETL/Python/src/etl/`)
+## 2. Implemented Module Layout (`02_ETL/Python/src/etl/`)
 
-| Module | Responsibility |
+| Module / Subpackage | Responsibility |
 |---|---|
-| `config.py` | Pydantic ETL settings (chunk size `10,000–25,000`, lookback seconds `300`, retry count/backoff, allowed source/target DB gates). |
-| `db.py` | Context-managed `pyodbc` connections with explicit `DB_NAME()` verification: read-only for `DE_FOOD_SOURCE_DEV`, write-allowed strictly for `DE_FOOD_DW` and `DE_FOOD_CONTROL`. Never touches `DE_FOOD_SOURCE`. |
-| `control.py` | `BatchRun` lifecycle, `Watermark` read/advance, `DataQualityResult` & `RejectQuarantine` writers. |
-| `extract.py` | Chunked extractors (`FULL_HASH`, `COMPOSITE_TS_PK`, `MONOTONIC_PK`) using deterministic `ORDER BY` + SHA-256 `RowHash` computation. |
-| `stage.py` | `stg.*` BatchID-scoped chunked `fast_executemany` append (never `TRUNCATE`; failed batches kept indefinitely, succeeded batches purged after 7 days via separate purge command). |
-| `dq.py` | Pre-load staging DQ rules (nulls, duplicates, ranges, math, core disappearance detection). |
-| `dimensions.py` | Staged `UPDATE` + `INSERT` loaders for SCD1, SCD2, Hybrid SCD1+2, and inferred late-arriving stub hydration. |
-| `facts.py` | Historical event-date SCD2 key resolution + staged `UPDATE` + `INSERT` fact loaders (no unprotected `MERGE`). |
-| `reconcile.py` | Source-vs-DW row-count and monetary/quantity reconciliation against the 4 source `vw_*Reconciliation` views. |
-| `runner.py` | Dependency-ordered CLI entrypoint supporting `--pipeline`, `--dry-run`, `--full-reload`, and `--retry-of <BatchID>` (retries always create a new `BatchID`). |
+| `config.py`, `db.py`, `exceptions.py`, `retry.py`, `logging_config.py`, `models.py` | Typed Pydantic config (`pipeline.json`, `use_source_snapshot_isolation=false`), strict env allow-lists, `DB_NAME()` gate, retry/backoff, structured JSONL logging with secret redaction. |
+| `control/repository.py`, `batch.py` | `BatchRun` lifecycle, single-flight `sp_getapplock`, `Watermark` read/atomic finalisation, `DataQualityResult` & `RejectQuarantine` writers. |
+| `extract/` (`hashing.py`, `specs.py`, `watermark_sql.py`) | Chunked extractors (`FULL_HASH`, `COMPOSITE_TS_PK`, `MONOTONIC_PK`) with deterministic `ORDER BY`, header-to-line propagation, and SHA-256 `RowHash`. |
+| `stage/` (`loader.py`, `purge.py`) | `stg.*` `BatchID`-scoped chunked `fast_executemany` append (never `TRUNCATE`) and standalone 7-day purge for `Succeeded` batches only. |
+| `dq/validator.py` | Pre-load staging DQ rules (10 duplicate-key, 5 domain-balance, empty-extract guard, core disappearance `> 5%` critical block). |
+| `dimensions/` (`dim_date.py`, `loader.py`) | Staged `UPDATE` + `INSERT` loaders for SCD1, SCD2, Hybrid SCD1+2, and inferred late-arriving stub hydration (`commit=False` inside atomic DW publication). |
+| `facts/` (`kpi.py`, `loader.py`) | Historical event-date SCD2 key resolution, `FactDelivery` OTIF precedence & `Asia/Colombo` cutover, staged `UPDATE` + `INSERT` with surrogate-key self-healing. |
+| `reconcile.py` | 19 source-vs-DW reconciliation checks (counts, monetary/quantity totals, 4 source `vw_*Reconciliation` views) plus unknown-OTIF reporting. |
+| `monitoring/` (`health.py`, `alerts.py`) | Read-only health collector/CLI (`0/1/2`) and provider-independent alert dispatcher (local logging default; webhook and SMTP adapters disabled until approved). |
+| `runner.py` | Orchestrator executing staging → DQ → **single-transaction atomic DW publication** (dims + facts + 19 recon checks) → atomic control finalisation, with opt-in source `SNAPSHOT` isolation. |
 
 ---
 
@@ -101,12 +101,11 @@ Approved Decision #10 mandates **explicit two-step staged `UPDATE` + `INSERT`** 
 
 ## 5. Transaction Boundaries, Retries & Failure Recovery
 
-- **Transaction scope:**
-  - `ctl.BatchRun` start/finish updates commit immediately in `DE_FOOD_CONTROL` so crashes remain visible.
-  - Each `stg.*` table loads in chunked committed `BatchID`-scoped appends (`10K–25K` rows, never `TRUNCATE`). Failed batches are retained indefinitely; succeeded batches become eligible for `BatchID`-scoped purge after 7 days via a separate purge command.
-  - Each `dw.Dim*` executes its staged `UPDATE` + `INSERT` steps in **one explicit transaction per dimension**.
-  - Each `dw.Fact*` executes its staged `UPDATE` + `INSERT` in bounded chunks (`10K–25K` rows/txn) to keep SQL Server's 5 GB memory pool and transaction logs comfortable.
-  - `ctl.Watermark` advances **only after** `reconcile.py` returns zero critical errors.
+- **Transaction scope (Atomic DW Publication — see [ADR-009](adr/ADR-009-atomic-warehouse-publication.md) & [ADR-010](adr/ADR-010-watermark-management.md)):**
+  - `ctl.BatchRun` start/diagnostics commit immediately in `DE_FOOD_CONTROL[_TEST]` so crashes remain visible.
+  - Each `stg.*` table loads in chunked committed `BatchID`-scoped appends (`10K` default, never `TRUNCATE`). Failed batches are retained indefinitely; succeeded batches become eligible for standalone 7-day purge.
+  - **All 6 dimensions, all 5 facts, and all 19 reconciliation checks execute inside ONE shared `dw_pub_conn` transaction** (`commit=False` on all inner loaders, zero inner T-SQL `BEGIN/COMMIT/ROLLBACK`). It commits **only after** all 19 reconciliation checks pass.
+  - `BatchRun = Succeeded` and all 14 watermarks advance atomically inside one `DE_FOOD_CONTROL[_TEST]` transaction (`finalise_batch_atomically()`).
 - **Retry policy:** Transient ODBC/deadlock errors (`40001`, `1205`, `08S01`) retry up to **3 times** with exponential backoff (`1s`, `3s`, `9s`). Data/integrity/constraint/safety-gate errors **fail fast** with zero retry.
 - **Restartability:** Rerunning a `FAILED` batch starts a **new** `BatchID` using the **unchanged** `ctl.Watermark`. Because every `dw.*` load is idempotent by natural key, previously committed chunks update cleanly with zero duplicates.
 - **Dry-run mode:** `--dry-run` connects read-only, counts extractable delta rows, prints planned operations, writes nothing to `DE_FOOD_DW` or `DE_FOOD_CONTROL`.
@@ -142,7 +141,7 @@ Approved Decision #10 mandates **explicit two-step staged `UPDATE` + `INSERT`** 
      - `Cancelled`: `0`.
      - `Delivered`, `PartiallyDelivered`, `Failed`, `Returned`: calculated using the formula above.
    - **Failed / Returned source validation rule:** For a `Failed` or `Returned` delivery line with `DeliveredAtUtc IS NULL`, `DeliveredQuantity` must be `0` (confirmed against `DE_FOOD_SOURCE_DEV`: `0` of `179` `Failed` lines and `0` of `126` `Returned` lines have `DeliveredQuantity > 0`). If a source record violates this rule (`DeliveredQuantity <> 0`), quarantine the line in `ctl.RejectQuarantine` rather than silently calculating a misleading shortage or KPI.
-   - *Implementation status:* The additive `ALTER TABLE` migration and `verify_warehouse_schema.sql` update are **not yet implemented** and will be executed as a controlled pre-Phase 8B.5 change.
+   - *Implementation status:* Migration `01_Database/Warehouse/Migrations/001_warehouse_factdelivery_shortqty_nullable.sql` is **deployed and verified on `DE_FOOD_DW_TEST`** (`is_nullable = 1`), and **pending approved production execution on `DE_FOOD_DW`** (currently `is_nullable = 0`).
 
 6. **Source investigation — why `PartiallyDelivered` has `DeliveredAtUtc IS NULL`:**
    - `logistics.usp_ConfirmDelivery` intentionally assigns `DeliveredAtUtc = @NowUtc` **only** when `@OutcomeStatus = 'Delivered'`, leaving `DeliveredAtUtc` `NULL` for `PartiallyDelivered`, `Failed`, and `Returned` (consistent with `CK_Delivery_DeliveredTimestamp` on `logistics.Delivery`).
