@@ -2,7 +2,8 @@
 
 - **Scope:** Phase 8B / Phase 9 operational procedures for `run_etl.py` and `scheduled_etl_wrapper.ps1`
 - **Authentication:** Windows Authentication only (`localhost\DEPROJECT_RE`)
-- **Scheduling Readiness Status:** **NOT READY FOR PRODUCTION SCHEDULING** until the source-consistency policy for concurrent OLTP writes during extraction/reconciliation is approved (see Section 7).
+- **Scheduling Readiness Status:** **NOT READY FOR PRODUCTION SCHEDULING** until the source-consistency policy (Section 7), physical hard-delete limitation (Section 8.1), and late-update drift window (Section 8.2) are explicitly approved or remediated.
+- **Related Architecture Decisions:** [SOURCE_ISOLATION_AND_LATE_COMMIT_DECISION.md](../Architecture/SOURCE_ISOLATION_AND_LATE_COMMIT_DECISION.md), [ADR-002 Incremental Extraction Hybrid](../Architecture/adr/ADR-002-incremental-extraction-hybrid.md).
 
 ---
 
@@ -118,7 +119,28 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
 - **Corrects late updates & `-1` keys:** Re-extracts all rows, detects changed `RowHash` values (including non-reconciled columns missed beyond the 300s lookback), and self-heals any `-1` surrogate keys whose dimension has since arrived.
 - **Soft vs. Hard Deletes:**
   - **Soft deletes (`IsDeleted = 1`):** Propagated cleanly on both incremental and `--full-reload` runs (`dw.FactSales.IsOrderDeleted` / `IsLineDeleted = 1`), provided source header totals are reconciled (otherwise `sales.vw_SalesOrderReconciliation` fails source reconciliation).
-  - **Hard deletes (physical `DELETE`):** **Not supported** by upsert-only fact loaders (`UPDATE` + `INSERT`). A physically deleted transactional row leaves an orphan in `dw.Fact*` that fails reconciliation on **both** incremental and `--full-reload` runs and requires manual remediation (or future Change Tracking delete handling). Physically deleted core dimension rows trigger `CoreDisappearance` DQ (`> 5%` critical block) and are never auto-deleted from `dw.Dim*`.
+  - **Hard deletes (physical `DELETE`):** **Not supported** by upsert-only fact loaders (`UPDATE` + `INSERT`). A physically deleted transactional row leaves an orphan in `dw.Fact*` that fails reconciliation on **both** incremental and `--full-reload` runs — do **not** delete warehouse rows manually or suppress reconciliation; escalate per **Section 8.1**. Physically deleted core dimension rows trigger `CoreDisappearance` DQ (`> 5%` critical block) and are never auto-deleted from `dw.Dim*`.
+
+### 8.1 Limitation — Physical Source Hard Deletes Are Unsupported
+
+- A **physical hard delete** (`DELETE`) of a source row that was previously loaded into a `dw.Fact*` table is **unsupported**.
+- The fact loaders are upsert-only (`UPDATE` + `INSERT`); they never delete warehouse rows. The orphaned `dw.Fact*` row therefore remains, and source-to-DW reconciliation (e.g. `RECON_FACT_SALES_CNT/NET/TAX/TOT`) fails on **both** the next incremental run **and** `--full-reload` (observed in Phase 11 validation: expected 2,607, actual 2,608).
+- **Consequence:** every subsequent batch fails reconciliation (exit code `4`, watermarks held) and **warehouse publication is blocked** until an approved delete-handling mechanism is implemented. A full reload does **not** clear this condition.
+- **Operator guidance:** do not delete `dw.Fact*` rows by hand and do not suppress the reconciliation check. Escalate; the resolution (delete capture design) requires an explicit approved change. Source systems should use soft deletes (`IsDeleted = 1`, with parent header totals kept consistent), which are supported.
+- Physically deleted **core dimension** rows are different: they trigger the `CoreDisappearance` DQ gate (> 5% critical) and are never auto-deleted from `dw.Dim*`.
+- Not implemented here: Change Tracking, delete capture, or any manual warehouse deletion.
+
+### 8.2 Limitation — Nightly Full Reload Is a Recovery Mechanism, Not Real-Time Change Capture
+
+- A late source update that falls outside the extraction lookback (older than `LookbackSeconds` = 300) and changes only a non-reconciled column is **not** captured by incremental runs and passes reconciliation silently.
+- A **successful** nightly `--full-reload` corrects it, but **until that reload succeeds the warehouse can remain incorrect for up to approximately one day**.
+- If the nightly reload **fails** (reconciliation, DQ, lock, timeout, or infrastructure), the incorrect state can persist **longer**, until a successful recovery run.
+- This is an operational **recovery/drift-closure** mechanism. It is **not** guaranteed or real-time change capture; do not describe the warehouse as current to within the incremental interval for late-committed rows.
+- Monitor the outcome of the nightly full reload explicitly (exit code, `etl_health_report.py`) and treat a failed reload as an open data-correctness incident.
+
+### 8.3 Opt-In Source Snapshot Isolation — Failure Behaviour (Verified on Disposable Database)
+
+`use_source_snapshot_isolation` (default `false`) wraps extraction and reconciliation in one source `SNAPSHOT` transaction and requires `ALLOW_SNAPSHOT_ISOLATION ON` on the source database (a controlled, separately approved configuration change; the ETL never alters it). See [SOURCE_ISOLATION_AND_LATE_COMMIT_DECISION.md](../Architecture/SOURCE_ISOLATION_AND_LATE_COMMIT_DECISION.md) for `tempdb` version-store monitoring (`sys.dm_tran_version_store_space_usage`), transaction-duration considerations, and late-commit capture options. If extraction, fact load, or reconciliation fails while it is active, the source snapshot connection is closed (no active snapshot transactions remain), the shared DW publication transaction rolls back (no `dw.*` change), the batch is marked `Failed`, no watermark advances, `ctl.*` diagnostics are retained, and the next normal run succeeds without duplicates.
 
 ---
 
