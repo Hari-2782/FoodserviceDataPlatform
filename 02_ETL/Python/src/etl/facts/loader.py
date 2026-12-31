@@ -170,7 +170,9 @@ class FactPipeline:
                 INNER JOIN #ResolvedPurchase AS r
                     ON r.[SourceSystemCode] = f.[SourceSystemCode]
                    AND r.[SourcePurchaseOrderLineID] = f.[SourcePurchaseOrderLineID]
-                WHERE f.[RowHash] <> r.[RowHash];
+                WHERE f.[RowHash] <> r.[RowHash]
+                   OR f.[AllocatedTaxAmount] <> r.[AllocatedTaxAmount]
+                   OR f.[LineTotalWithTax] <> r.[LineTotalWithTax];
                 SET @Updated = @@ROWCOUNT;
 
                 INSERT INTO [dw].[FactPurchase]
@@ -498,7 +500,9 @@ class FactPipeline:
                 INNER JOIN #ResolvedSales AS r
                     ON r.[SourceSystemCode] = f.[SourceSystemCode]
                    AND r.[SourceOrderLineID] = f.[SourceOrderLineID]
-                WHERE f.[RowHash] <> r.[RowHash];
+                WHERE f.[RowHash] <> r.[RowHash]
+                   OR f.[AllocatedTaxAmount] <> r.[AllocatedTaxAmount]
+                   OR f.[LineTotalWithTax] <> r.[LineTotalWithTax];
                 SET @Updated = @@ROWCOUNT;
 
                 INSERT INTO [dw].[FactSales]
