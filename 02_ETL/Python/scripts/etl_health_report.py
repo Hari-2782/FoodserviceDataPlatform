@@ -20,6 +20,11 @@ if str(ETL_PYTHON_ROOT) not in sys.path:
 
 from src.etl.config import load_etl_settings
 from src.etl.db import DatabaseConnectionManager
+from src.etl.monitoring.alerts import (
+    build_alert_from_health_report,
+    build_configured_dispatcher,
+    safe_dispatch_alert,
+)
 from src.etl.monitoring.health import HealthEvaluator, HealthThresholds
 
 
@@ -30,6 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stale-minutes", type=int, default=60)
     parser.add_argument("--warn-lag-hours", type=float, default=26.0)
     parser.add_argument("--crit-lag-hours", type=float, default=48.0)
+    parser.add_argument(
+        "--dispatch-alerts",
+        action="store_true",
+        help="Dispatch health alerts on WARNING/CRITICAL (external delivery remains disabled unless ETL_ALERTS_ENABLED=true).",
+    )
     return parser
 
 
@@ -44,6 +54,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     report = HealthEvaluator(settings, db_mgr, thresholds=thresholds).collect()
 
+    alert_results = None
+    if args.dispatch_alerts:
+        event = build_alert_from_health_report(report)
+        dispatcher = build_configured_dispatcher(settings.env, log_dir=settings.log_dir)
+        alert_results = safe_dispatch_alert(dispatcher, event)
+
     if args.format == "text":
         print(f"ETL HEALTH [{report.env.upper()}]: {report.status} (exit={report.exit_code})")
         print(f"  Pipeline            : {report.pipeline_code}")
@@ -57,8 +73,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  OTIF Known / Unk%   : {report.otif_report.known_otif_lines} ({report.otif_report.known_otif_rate_pct}%) / {report.otif_report.unknown_otif_line_count} ({report.otif_report.unknown_otif_pct}%)")
         for reason in report.reasons:
             print(f"  - {reason}")
+        if alert_results is not None:
+            print(f"  Alerts Dispatched   : {[f'{r.adapter}:{r.status}' for r in alert_results]}")
     else:
-        print(json.dumps(report.model_dump(mode="json"), indent=2))
+        payload = report.model_dump(mode="json")
+        if alert_results is not None:
+            payload["alert_results"] = [r.model_dump(mode="json") for r in alert_results]
+        print(json.dumps(payload, indent=2))
 
     return report.exit_code
 

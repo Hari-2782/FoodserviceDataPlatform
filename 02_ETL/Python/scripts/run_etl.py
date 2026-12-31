@@ -29,6 +29,11 @@ from src.etl.exceptions import (
     SafetyAbortError,
 )
 from src.etl.logging_config import configure_etl_logging
+from src.etl.monitoring.alerts import (
+    build_alert_from_etl_failure,
+    build_configured_dispatcher,
+    safe_dispatch_alert,
+)
 from src.etl.runner import EtlOrchestrator
 
 
@@ -44,6 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--purge-staging", action="store_true", help="Run standalone 7-day staging purge (never combined with ETL load).")
     parser.add_argument("--abandon-stale", action="store_true", help="Mark stale Running batches Failed (54001) before opening a new run.")
     parser.add_argument("--allow-production-writes", action="store_true", help="Explicit unlock required for env=dev writes.")
+    parser.add_argument("--dispatch-alerts", action="store_true", help="Emit structured alert events on failure (external delivery remains disabled unless ETL_ALERTS_ENABLED=true).")
     parser.add_argument("--verbose", action="store_true", help="Enable verbose logging.")
     return parser
 
@@ -72,7 +78,16 @@ def main(argv: list[str] | None = None) -> int:
         enable_file=not args.dry_run,
     )
     db_mgr = DatabaseConnectionManager(settings)
-    orchestrator = EtlOrchestrator(settings, db_mgr, logger)
+    alert_dispatcher = (
+        build_configured_dispatcher(
+            settings.env,
+            log_dir=settings.log_dir,
+            logger_sink=lambda payload: logger.warning("ETL alert event emitted.", step="ALERT", **payload),
+        )
+        if args.dispatch_alerts
+        else None
+    )
+    orchestrator = EtlOrchestrator(settings, db_mgr, logger, alert_dispatcher=alert_dispatcher)
 
     try:
         if args.purge_staging:
@@ -94,9 +109,31 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except ConfigurationError as exc:
         logger.error("ETL configuration error.", error=str(exc))
+        safe_dispatch_alert(
+            alert_dispatcher,
+            build_alert_from_etl_failure(
+                env=settings.env,
+                pipeline_code=settings.pipeline.pipeline_code,
+                exc=exc,
+                full_reload=args.full_reload,
+                error_code=2,
+            ),
+            logger=logger,
+        )
         return 2
     except SafetyAbortError as exc:
         logger.error("ETL safety gate aborted execution.", error=str(exc))
+        safe_dispatch_alert(
+            alert_dispatcher,
+            build_alert_from_etl_failure(
+                env=settings.env,
+                pipeline_code=settings.pipeline.pipeline_code,
+                exc=exc,
+                full_reload=args.full_reload,
+                error_code=3,
+            ),
+            logger=logger,
+        )
         return 3
     except DataQualityError as exc:
         logger.error("ETL data quality or reconciliation failure.", error=str(exc))
