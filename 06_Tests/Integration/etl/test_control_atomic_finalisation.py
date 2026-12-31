@@ -321,6 +321,57 @@ def test_atomic_finalisation_python_exception_rolls_back_all_14_watermarks(contr
         assert all(w.last_reconciled_batch_id is None for w in after_wms)
 
 
+def test_atomic_finalisation_python_exception_mid_loop_at_wm7_rolls_back_all(control_env, monkeypatch):
+    """Raise a Python RuntimeError on watermark call #7 of 14 (after #1-#6 succeed in-txn).
+
+    Confirms calls #8-#14 are never attempted, outer txn rolls back cleanly,
+    BatchRun.Status = 'Failed', and 0 of 14 watermarks persist.
+    """
+    _, db_mgr, repo, lifecycle = control_env
+    ts = datetime(2026, 12, 31, 12, 0, 0)
+    original_advance = repo.advance_watermark_in_txn
+    call_count = {"n": 0}
+
+    def fail_on_seventh_call(cur, *, batch_id, update):
+        call_count["n"] += 1
+        if call_count["n"] == 7:
+            raise RuntimeError("Simulated mid-loop Python exception on watermark call #7 of 14")
+        return original_advance(cur, batch_id=batch_id, update=update)
+
+    monkeypatch.setattr(repo, "advance_watermark_in_txn", fail_on_seventh_call)
+
+    with db_mgr.connect("control", allow_write=True, autocommit=True) as lock_conn:
+        pipeline, batch, watermarks = lifecycle.open_batch(lock_conn, trigger_source="Test")
+        try:
+            assert len(watermarks) == 14
+            updates = _build_valid_updates(watermarks, ts_utc=ts)
+            with pytest.raises(FinalisationError, match="watermark call #7 of 14"):
+                lifecycle.finalise_batch_atomically(
+                    batch=batch,
+                    metrics=BatchMetrics(rows_extracted=700, rows_staged=700),
+                    watermark_updates=updates,
+                )
+        finally:
+            lifecycle.release_lock(lock_conn)
+
+    # Confirm exactly 7 calls were attempted and calls #8-#14 were never invoked
+    assert call_count["n"] == 7
+
+    with db_mgr.connect("control", allow_write=False, autocommit=True) as verify_conn:
+        persisted = repo.get_batch_run(verify_conn, batch.batch_id)
+        assert persisted is not None
+        assert persisted.status == "Failed"
+        assert persisted.staging_retained_until_utc is None
+        assert persisted.error_message is not None
+        assert "watermark call #7 of 14" in persisted.error_message
+
+        after_wms = repo.list_active_watermarks(verify_conn, pipeline.pipeline_id)
+        assert len(after_wms) == 14
+        assert all(w.last_reconciled_batch_id is None for w in after_wms)
+        assert all(w.last_watermark_utc is None for w in after_wms)
+        assert all(w.last_secondary_key is None for w in after_wms)
+
+
 # ---------------------------------------------------------------------------
 # 5. Commit / ACK Failure — Both Outcomes (Rolled Back vs. Actually Committed)
 # ---------------------------------------------------------------------------
