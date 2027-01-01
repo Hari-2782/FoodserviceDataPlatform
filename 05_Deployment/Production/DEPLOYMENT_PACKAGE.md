@@ -64,7 +64,9 @@ Latest non-copy-only `FULL WITH CHECKSUM` backups verified valid via `RESTORE VE
 | `DE_FOOD_DW` | `22` | `DE_FOOD_DW_PHASE8A_POST_DEPLOY_20261231_180432.bak` | `8.09` | `2026-12-31 18:04:33` | Verified valid |
 | `DE_FOOD_SOURCE_DEV` | `23` | `DE_FOOD_SOURCE_DEV_PHASE8A_POST_DEPLOY_20261231_180432.bak` | `18.09` | `2026-12-31 18:04:33` | Verified valid |
 
-> **Action required before Gate 1:** Take a **fresh** cutover backup pair (or trio) immediately prior to executing Migration `001` and validate at least one scratch-restore with `DBCC CHECKDB = 0 errors`. Note `backup_set_id` `21`/`22`/`23` are the verified Phase 8A post-deploy baselines.
+> **Critical live backup gap (freshly verified from `msdb.dbo.backupset`):** All four production-style databases (`DE_FOOD_SOURCE`, `DE_FOOD_SOURCE_DEV`, `DE_FOOD_DW`, `DE_FOOD_CONTROL`) are in `FULL` recovery, but **`0` transaction-log (`type='L'`) and `0` differential (`type='I'`) backups exist**. `DE_FOOD_SOURCE_DEV` log space has crept upward with zero log truncation (**`42.42% → 42.71% → 43.00%`**, currently `30.95 / 71.99 MB`).
+>
+> **Action required before Gate 1:** Take a **fresh** cutover backup trio immediately prior to executing Migration `001`, complete scratch-restore `DBCC CHECKDB = 0 errors`, and establish a scheduled log-backup cadence (`D-07`). Note `backup_set_id` `21`/`22`/`23` are historical Phase 8A post-deploy baselines and do **not** prove current recoverability. Full 10-item DBA checklist: [PRODUCTION_GO_NO_GO_CHECKLIST.md](PRODUCTION_GO_NO_GO_CHECKLIST.md).
 
 ---
 
@@ -73,10 +75,11 @@ Latest non-copy-only `FULL WITH CHECKSUM` backups verified valid via `RESTORE VE
 - **`DE_FOOD_DW` vs `DE_FOOD_DW_TEST`:** Exactly **1 column difference** (`COLLATE DATABASE_DEFAULT`):
   - `dw.FactDelivery.ShortQuantity DECIMAL(18,3)`: `is_nullable = 0` on `DE_FOOD_DW`, `is_nullable = 1` on `DE_FOOD_DW_TEST`.
 - **`DE_FOOD_CONTROL` vs `DE_FOOD_CONTROL_TEST`:** **0 column differences**.
-- **Baseline row counts (preflight):**
-  - `DE_FOOD_CONTROL`: `ctl.Pipeline = 1`, `ctl.Watermark = 14`, `ctl.BatchRun = 0`; log used `4.25%` (`2 / 63 MB`).
-  - `DE_FOOD_DW`: `dw.FactSales = 0`, `dw.DimDate = 4020`; log used `1.72%` (`4 / 255 MB`).
-  - `DE_FOOD_SOURCE_DEV`: `sales.SalesOrderLine = 2607`; log used `42.42%` (`30 / 71 MB`).
+- **Baseline row counts & log space (freshly re-verified):**
+  - `DE_FOOD_CONTROL`: `ctl.Pipeline = 1`, `ctl.Watermark = 14`, `ctl.BatchRun = 0`; log used `4.28%` (`2.74 / 63.99 MB`).
+  - `DE_FOOD_DW`: `dw.FactSales = 0`, `dw.DimDate = 4020`; log used `1.73%` (`4.43 / 255.99 MB`).
+  - `DE_FOOD_SOURCE_DEV`: `sales.SalesOrderLine = 2607`; log used `43.00%` (`30.95 / 71.99 MB`).
+  - `DE_FOOD_SOURCE` (protected, never written): log used `1.82%` (`2.33 / 127.99 MB`); last `FULL` backup `2026-12-31 16:11:13`.
 
 ---
 
@@ -194,7 +197,7 @@ SELECT
     SUM(CASE WHEN DeliveryStatus = 'Cancelled' AND ShortQuantity <> 0 THEN 1 ELSE 0 END) AS InvalidCancelledShortQty,
     SUM(CASE WHEN DeliveryStatus IN ('Planned','Picking','Dispatched','InTransit') AND ShortQuantity IS NOT NULL THEN 1 ELSE 0 END) AS InvalidInFlightShortQty
 FROM DE_FOOD_DW.dw.FactDelivery;
--- Expected: InvalidCancelledShortQty = 0, InvalidInFlightShortQty = 0
+-- Expected: InvalidCancelledShortQty = 0, InvalidInFlightShortQty = 0; UnknownOTIFLineCount ~17.24% of active non-cancelled lines per ADR-011
 ```
 
 ---
@@ -222,10 +225,10 @@ FROM DE_FOOD_DW.dw.FactDelivery;
 ## 14. Dual Scheduling Activation (Separate Approval)
 
 - Zero scheduled tasks are currently registered (`FoodserviceDataPlatform*`).
-- Only after Gate 2 passes and `D-06` is signed off, register both non-overlapping tasks per [05_Deployment/Scheduler/README.md](../Scheduler/README.md):
-  - `FoodserviceDataPlatform_ETL_Incremental` (`06:00`, timeout `1800s`)
-  - `FoodserviceDataPlatform_ETL_NightlyFullReload` (`02:00`, timeout `3600s`, `-FullReload`)
-- Wrapper `scheduled_etl_wrapper.ps1` **never** passes `--allow-production-writes` or `--abandon-stale`.
+- Only after Gate 2 passes, `D-04` external alerting is active, and `D-06` is signed off, register both non-overlapping tasks per [05_Deployment/Scheduler/README.md](../Scheduler/README.md) *(times below are **illustrative template values only**, not approved schedules)*:
+  - `FoodserviceDataPlatform_ETL_Incremental` *(illustrative: `06:00`, timeout `1800s`)*
+  - `FoodserviceDataPlatform_ETL_NightlyFullReload` *(illustrative: `02:00`, timeout `3600s`, `-FullReload`)*
+- Wrapper `scheduled_etl_wrapper.ps1` **never** passes `--allow-production-writes` or `--abandon-stale`. Therefore, unattended scheduling targeting `DE_FOOD_DW` / `DE_FOOD_CONTROL` requires a separately approved target-environment execution/write-policy design (it will intentionally refuse writes in `dev` mode without that flag).
 
 ---
 
@@ -234,8 +237,8 @@ FROM DE_FOOD_DW.dw.FactDelivery;
 | Gate | Required Evidence | Pass Threshold |
 |---|---|---|
 | Code & Manifest | `pytest` Unit + Integration, `MANIFEST.sha256`, secret scan | `97/97` unit, `35/35` integration, `10/10` SHA-256, `0` real secrets |
-| Policy Decisions | `PHASE_12_DECISION_REGISTER.md` | `D-01`–`D-09` signed off (or formally risk-accepted) |
-| Backup & DR | Fresh `FULL WITH CHECKSUM` + scratch restore | `RESTORE VERIFYONLY` valid + `DBCC CHECKDB = 0 errors` |
+| Policy Decisions | `PHASE_12_DECISION_REGISTER.md` & `OWNER_DECISION_REQUESTS.md` | `7` blocking decisions signed off (`D-01`, `D-02`, `D-03`, `D-05`, `D-06`, `D-07`, `D-08`); `D-04` required before unattended Gate 4; `D-09` non-blocking |
+| Backup & DR | Fresh `FULL WITH CHECKSUM`, log-backup cadence, scratch restore | `RESTORE VERIFYONLY` valid + `DBCC CHECKDB = 0 errors` + `BACKUP LOG` job active |
 | Gate 1 (Migration `001`) | `verify_warehouse_schema.sql` + `ShortQuantity` query | `is_nullable = 1`, `0` drift |
 | Gate 2 (Initial Load) | `ctl.BatchRun`, `ctl.DataQualityResult`, `ctl.Watermark`, OTIF check | `Status = 'Succeeded'`, `19/19 RECON_*` passed, `14/14` watermarks advanced, `0` invalid `ShortQuantity` rows |
 | Post-Load Health | `etl_health_report.py --env dev` | Exit code `0` (`HEALTHY`) |
