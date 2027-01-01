@@ -1,0 +1,71 @@
+name: CI — Offline QA & Integrity
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  offline-qa:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run offline unit tests (97 tests, no SQL Server required)
+        run: pytest 06_Tests/Unit -v --tb=short
+
+      - name: Compile-check all Python files
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Recurse 02_ETL, 06_Tests -Filter *.py | Select-Object -ExpandProperty FullName
+          python -m py_compile @files
+
+      - name: Verify deployment MANIFEST.sha256
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-Content 05_Deployment/Production/MANIFEST.sha256 | Where-Object { $_.Trim() } | ForEach-Object {
+            $parts = $_ -split '\s+', 2
+            $expected = $parts[0].ToUpper()
+            $rel = $parts[1].Trim()
+            $actual = (Get-FileHash -Algorithm SHA256 -Path $rel).Hash.ToUpper()
+            if ($actual -ne $expected) {
+              Write-Error "SHA-256 mismatch for $rel (expected $expected, got $actual)"
+              $bad++
+            }
+          }
+          if ($bad -gt 0) { exit 1 }
+          Write-Host "MANIFEST.sha256 verified cleanly."
+
+      - name: Verify alerting defaults disabled
+        run: |
+          python -c "import pathlib, re, sys; s = pathlib.Path('02_ETL/Python/src/etl/monitoring/alerts.py').read_text(encoding='utf-8'); m = re.search(r'enabled\s*:\s*bool\s*=\s*False', s); sys.exit(0 if m else 1)"
+
+      - name: Validate Power BI PBIP/PBIR JSON & TMDL QueryGroups
+        shell: pwsh
+        run: |
+          $pbip = '04_PowerBI/Datasets/FoodserviceAnalytics.pbip'
+          $report = '04_PowerBI/Datasets/FoodserviceAnalytics.Report/report.json'
+          $null = Get-Content $pbip -Raw | ConvertFrom-Json
+          $rj = Get-Content $report -Raw | ConvertFrom-Json
+          if ($rj.sections.Count -ne 5) { throw "Expected 5 report pages." }
+          $model = Get-Content '04_PowerBI/Datasets/FoodserviceAnalytics.SemanticModel/definition/model.tmdl' -Raw
+          if ($model -notmatch '(?m)^queryGroup\s+Parameters$') { throw "Missing queryGroup Parameters declaration." }
+          Write-Host "PBIP JSON & QueryGroup check passed."
