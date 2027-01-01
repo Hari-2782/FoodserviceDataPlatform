@@ -1,0 +1,219 @@
+/// Append-only inventory ledger movement grain (3,559 rows).
+table FactInventoryTransaction
+	lineageTag: d15a2bdb-5d36-5950-8080-dd9c61673568
+
+	column InventoryTxnFactID
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: ad2d029f-eb6e-5457-9546-74853371361e
+		summarizeBy: none
+		sourceColumn: InventoryTxnFactID
+		displayFolder: Technical Keys
+
+	column OccurredDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 25053603-b5e5-5431-9081-2c5a5ea1c133
+		summarizeBy: none
+		sourceColumn: OccurredDateKey
+		displayFolder: Technical Keys
+
+	column PostedDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 56fe7a7e-899f-51d0-bac5-2781d2ecea6b
+		summarizeBy: none
+		sourceColumn: PostedDateKey
+		displayFolder: Technical Keys
+
+	column ExpiryDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8d418000-e80d-57d3-bcee-926d19b4bbb9
+		summarizeBy: none
+		sourceColumn: ExpiryDateKey
+		displayFolder: Technical Keys
+
+	column ProductKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 23a5ed8c-c26e-54f5-9814-2884fc37e694
+		summarizeBy: none
+		sourceColumn: ProductKey
+		displayFolder: Technical Keys
+
+	column DistributionCentreKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 5a26ab91-37af-5d93-8875-32cb1a11d6ee
+		summarizeBy: none
+		sourceColumn: DistributionCentreKey
+		displayFolder: Technical Keys
+
+	column 'Transaction ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 09384164-0404-5f6d-bbcc-76386d4583dd
+		summarizeBy: none
+		sourceColumn: InventoryTransactionID
+		displayFolder: Movement Info
+
+	column 'Lot ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c0b1a9e1-5572-5764-9a7d-5eb96be55d35
+		summarizeBy: none
+		sourceColumn: InventoryLotID
+		displayFolder: Movement Info
+
+	column 'Posting Reference'
+		dataType: string
+		lineageTag: 5a49d767-b1a9-58e5-8802-11d783a625cf
+		summarizeBy: none
+		sourceColumn: PostingReference
+		displayFolder: Movement Info
+
+	column 'Lot Number'
+		dataType: string
+		lineageTag: 3019456f-1e98-5264-ba67-0e677dc7fa42
+		summarizeBy: none
+		sourceColumn: LotNumber
+		displayFolder: Movement Info
+
+	column 'Is System-Generated Lot'
+		dataType: boolean
+		lineageTag: cac2cedb-f26b-515b-b78f-75c041bfbc7e
+		summarizeBy: none
+		sourceColumn: IsSystemGeneratedLot
+		displayFolder: Flags
+
+	column 'Movement Type'
+		dataType: string
+		lineageTag: 1da2d6c3-9b4c-5bba-aa9a-7d279aa5021b
+		summarizeBy: none
+		sourceColumn: MovementType
+		displayFolder: Movement Info
+
+	column 'Source Document Type'
+		dataType: string
+		lineageTag: 5e853929-e815-57ab-8440-51005a5d9c50
+		summarizeBy: none
+		sourceColumn: SourceDocumentType
+		displayFolder: Movement Info
+
+	column 'Source Document ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8c8dd1d3-9c21-5303-8946-220dc0db59a1
+		summarizeBy: none
+		sourceColumn: SourceDocumentID
+		displayFolder: Lineage
+
+	column 'Source Document Line ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 76087973-593d-551a-be3c-69d284bad32e
+		summarizeBy: none
+		sourceColumn: SourceDocumentLineID
+		displayFolder: Lineage
+
+	column 'Occurred At (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 3f72546a-db4f-5959-b724-72862f1f6d70
+		summarizeBy: none
+		sourceColumn: OccurredAtUtc
+		displayFolder: Movement Info
+
+	column 'Posted At (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 44843235-8ac8-52d7-bfcd-710494533494
+		summarizeBy: none
+		sourceColumn: PostedAtUtc
+		displayFolder: Movement Info
+
+	column 'Created By'
+		dataType: string
+		isHidden
+		lineageTag: 513f72e4-be66-51dd-9331-4a3ca3c02504
+		summarizeBy: none
+		sourceColumn: CreatedBy
+		displayFolder: Lineage
+
+	column Notes
+		dataType: string
+		lineageTag: adc0a347-85b1-5178-bdaa-b5a631a96639
+		summarizeBy: none
+		sourceColumn: Notes
+		displayFolder: Movement Info
+
+	column 'Net Quantity Change'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 170ddc1b-e730-5b06-a67e-86dc9ad79d48
+		summarizeBy: sum
+		sourceColumn: QuantityChange
+		displayFolder: Quantities
+
+	column 'Absolute Movement Qty'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 21a0a76d-78a6-5206-aee6-53e534cc7c31
+		summarizeBy: sum
+		sourceColumn: AbsoluteQuantity
+		displayFolder: Quantities
+
+	column 'Inbound Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 3ede33f7-fba1-551d-af6c-5140b1b1ecbd
+		summarizeBy: sum
+		sourceColumn: InboundQuantity
+		displayFolder: Quantities
+
+	column 'Outbound Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 8cd09e40-ae79-51c1-bb54-415b88bb5018
+		summarizeBy: sum
+		sourceColumn: OutboundQuantity
+		displayFolder: Quantities
+
+	column 'Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f28098d6-6eb6-5e0e-9a48-43d3492c9b71
+		summarizeBy: none
+		sourceColumn: BatchID
+		displayFolder: Lineage
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 48d37d30-b2c2-5d6b-aef0-88b22c294acb
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Lineage
+
+	partition FactInventoryTransaction = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="FactInventoryTransaction"]}[Data]
+				in
+				    Nav

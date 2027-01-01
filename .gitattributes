@@ -1,0 +1,13 @@
+# Pin exact line endings for deployment manifest files so raw SHA-256 checks
+# match identically across Windows, Linux, macOS, and GitHub Actions runners
+# regardless of local core.autocrlf settings (preserves all documented hashes).
+01_Database/Warehouse/Migrations/000_warehouse_foundation_deploy.sql text eol=crlf
+01_Database/Warehouse/Migrations/001_warehouse_factdelivery_shortqty_nullable.sql text eol=lf
+01_Database/Warehouse/Migrations/verify_warehouse_schema.sql text eol=crlf
+01_Database/Control/Migrations/000_control_foundation_deploy.sql text eol=crlf
+01_Database/Control/Migrations/001a_control_fix_advance_watermark.sql text eol=crlf
+01_Database/Control/Migrations/001_control_seed_etl_metadata.sql text eol=crlf
+01_Database/Control/Migrations/verify_control_schema.sql text eol=crlf
+01_Database/Security/01_source_dev_etl_reader_role.sql text eol=crlf
+01_Database/Security/02_dw_etl_writer_role.sql text eol=crlf
+01_Database/Security/03_control_etl_writer_role.sql text eol=crlf

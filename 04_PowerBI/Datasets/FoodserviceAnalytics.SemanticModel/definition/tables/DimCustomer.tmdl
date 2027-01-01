@@ -1,0 +1,160 @@
+/// Hybrid SCD Type 1 + Type 2 customer dimension (520 current + 2 sentinel rows).
+table DimCustomer
+	lineageTag: 82645ee2-d5d3-56db-bb33-fae74f16908b
+
+	column CustomerKey
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: c2f208ce-79ec-55f6-9ff3-cb20d41c8df5
+		summarizeBy: none
+		sourceColumn: CustomerKey
+		displayFolder: Technical Keys
+
+	column 'Customer Code'
+		dataType: string
+		lineageTag: fef705c7-8adc-53c7-a60b-180c233e4ece
+		summarizeBy: none
+		sourceColumn: CustomerCode
+		displayFolder: Customer
+
+	column Customer
+		dataType: string
+		lineageTag: 91c44f25-7cc9-521b-b332-db67f0bcabe2
+		summarizeBy: none
+		sourceColumn: CustomerName
+		displayFolder: Customer
+
+	column Email
+		dataType: string
+		lineageTag: c43b6c24-60ec-55ca-be7a-e77e9f9ffd8f
+		summarizeBy: none
+		sourceColumn: Email
+		displayFolder: Customer
+
+	column Phone
+		dataType: string
+		lineageTag: 3be396c5-2389-5a59-a84a-29b89aca61df
+		summarizeBy: none
+		sourceColumn: Phone
+		displayFolder: Customer
+
+	column 'Customer Type'
+		dataType: string
+		lineageTag: 4849929d-d489-5f23-b792-7392a21ad636
+		summarizeBy: none
+		sourceColumn: CustomerType
+		displayFolder: Customer
+
+	column City
+		dataType: string
+		lineageTag: 612e3893-f674-5de8-9022-0382a788d1c1
+		summarizeBy: none
+		sourceColumn: City
+		displayFolder: Geography
+
+	column Province
+		dataType: string
+		lineageTag: 9ae245e3-1b8c-5a42-8469-540272eacd2e
+		summarizeBy: none
+		sourceColumn: Province
+		displayFolder: Geography
+
+	column 'Home Centre Code'
+		dataType: string
+		lineageTag: f46b3269-6d30-5718-941d-5f80d2165284
+		summarizeBy: none
+		sourceColumn: HomeCentreCode
+		displayFolder: Geography
+
+	column 'Home Distribution Centre'
+		dataType: string
+		lineageTag: 5624cb91-4ee3-5618-8ad2-3c45591dcbd0
+		summarizeBy: none
+		sourceColumn: HomeCentreName
+		displayFolder: Geography
+
+	column 'Is Active'
+		dataType: boolean
+		lineageTag: 24f5cb2c-0c7e-5365-8cc8-5201a041a6cb
+		summarizeBy: none
+		sourceColumn: IsActive
+		displayFolder: Flags
+
+	column 'Effective From (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 39367f3e-bd85-5333-b526-4801587d6e16
+		summarizeBy: none
+		sourceColumn: EffectiveFromUtc
+		displayFolder: SCD2 History
+
+	column 'Effective To (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: cf16833f-29d9-5c6c-bbee-f14b679062d7
+		summarizeBy: none
+		sourceColumn: EffectiveToUtc
+		displayFolder: SCD2 History
+
+	column 'Is Current Version'
+		dataType: boolean
+		lineageTag: 43e25a0d-bb1a-52e9-bfc8-2e273215efc9
+		summarizeBy: none
+		sourceColumn: IsCurrent
+		displayFolder: SCD2 History
+
+	column 'Is Inferred'
+		dataType: boolean
+		isHidden
+		lineageTag: 999e8555-bb25-507d-b9a6-cad1804200c1
+		summarizeBy: none
+		sourceColumn: IsInferred
+		displayFolder: Audit
+
+	column 'Source Created At'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 4949c572-3444-5d69-aaf1-055115015e59
+		summarizeBy: none
+		sourceColumn: SourceCreatedAt
+		displayFolder: Audit
+
+	column 'Last Seen Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: cc6d86cb-82d7-58c8-87e5-54d386ea0e20
+		summarizeBy: none
+		sourceColumn: LastSeenBatchID
+		displayFolder: Audit
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: fbec5c18-ecb7-5193-922e-6b92a696f3c8
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Audit
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 09ca5b1a-6ca6-5735-b549-2ddf1d114459
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Audit
+
+	partition DimCustomer = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="DimCustomer"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHashScd1", "RowHashScd2"})
+				in
+				    Cleaned

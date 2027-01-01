@@ -1,0 +1,129 @@
+relationship bdba91cb-807c-5603-9c6f-6fe9fd547945
+	fromColumn: FactSales.CustomerKey
+	toColumn: DimCustomer.CustomerKey
+
+relationship fc2c206f-4575-5a14-92a7-7e9d6c059c46
+	fromColumn: FactSales.ProductKey
+	toColumn: DimProduct.ProductKey
+
+relationship 22ce66c7-6409-54d4-8fce-bde535bc85ea
+	fromColumn: FactSales.DistributionCentreKey
+	toColumn: DimDistributionCentre.DistributionCentreKey
+
+relationship 1fa7cbde-882a-59c8-b601-ecb64945acd8
+	fromColumn: FactSales.OrderDateKey
+	toColumn: DimDate.DateKey
+
+relationship 3b023b18-d4b6-5b46-8c6f-be6f3ea8a7b3
+	isActive: false
+	fromColumn: FactSales.RequiredDeliveryDateKey
+	toColumn: DimDate.DateKey
+
+relationship 5f99b7de-3261-5a58-be86-72689d2dce78
+	fromColumn: FactPurchase.SupplierKey
+	toColumn: DimSupplier.SupplierKey
+
+relationship 8e9f790d-2139-5e01-87c6-59504512a367
+	fromColumn: FactPurchase.ProductKey
+	toColumn: DimProduct.ProductKey
+
+relationship 13c0b5a9-7325-5819-9fec-7ab93ab7ef1e
+	fromColumn: FactPurchase.DistributionCentreKey
+	toColumn: DimDistributionCentre.DistributionCentreKey
+
+relationship 2538b896-f184-5462-b870-10b716b110c8
+	fromColumn: FactPurchase.OrderDateKey
+	toColumn: DimDate.DateKey
+
+relationship ace6d934-b426-51c7-b590-a8dbef0e49e7
+	isActive: false
+	fromColumn: FactPurchase.ExpectedDeliveryDateKey
+	toColumn: DimDate.DateKey
+
+relationship 42d947d0-09cd-5c48-9a6b-add44e8d6db5
+	fromColumn: FactPurchaseReceipt.SupplierKey
+	toColumn: DimSupplier.SupplierKey
+
+relationship d78c1471-1c83-5b73-bc38-eb3ba02bcf01
+	fromColumn: FactPurchaseReceipt.ProductKey
+	toColumn: DimProduct.ProductKey
+
+relationship b11770a1-9d3a-52fd-8cbe-401e1811acf1
+	fromColumn: FactPurchaseReceipt.DistributionCentreKey
+	toColumn: DimDistributionCentre.DistributionCentreKey
+
+relationship 2875f656-9a61-574e-9ae2-fa80e8a8274e
+	fromColumn: FactPurchaseReceipt.ReceiptDateKey
+	toColumn: DimDate.DateKey
+
+relationship efb8dcc8-4d28-5208-a15c-8dc9b782c9e4
+	isActive: false
+	fromColumn: FactPurchaseReceipt.OrderDateKey
+	toColumn: DimDate.DateKey
+
+relationship 5de5e9f5-2e8c-5a7c-b995-d5dc84dffe92
+	isActive: false
+	fromColumn: FactPurchaseReceipt.ExpectedDeliveryDateKey
+	toColumn: DimDate.DateKey
+
+relationship 6a610f34-4bf2-569f-976b-93c7e0eca1e1
+	isActive: false
+	fromColumn: FactPurchaseReceipt.ExpiryDateKey
+	toColumn: DimDate.DateKey
+
+relationship e8b537c5-bd06-5bd0-9aef-26e2ada976af
+	fromColumn: FactInventoryTransaction.ProductKey
+	toColumn: DimProduct.ProductKey
+
+relationship b2cebd8e-5b8d-5391-b127-7b0e55a39081
+	fromColumn: FactInventoryTransaction.DistributionCentreKey
+	toColumn: DimDistributionCentre.DistributionCentreKey
+
+relationship 3d30eaed-0f35-5893-adf9-ef35c4826665
+	fromColumn: FactInventoryTransaction.OccurredDateKey
+	toColumn: DimDate.DateKey
+
+relationship ec9a01f1-3696-58e3-86dc-0410af3a1a10
+	isActive: false
+	fromColumn: FactInventoryTransaction.PostedDateKey
+	toColumn: DimDate.DateKey
+
+relationship 93b2637a-d9d0-5e65-952c-46d300b37223
+	isActive: false
+	fromColumn: FactInventoryTransaction.ExpiryDateKey
+	toColumn: DimDate.DateKey
+
+relationship 51f4ea5d-5d65-56e3-85c4-64522cdd2c01
+	fromColumn: FactDelivery.CustomerKey
+	toColumn: DimCustomer.CustomerKey
+
+relationship 477557b0-89a9-5d9c-912d-9a298f6c72bc
+	fromColumn: FactDelivery.ProductKey
+	toColumn: DimProduct.ProductKey
+
+relationship 74b324b8-e82a-53ff-821a-3d0c78e46c26
+	fromColumn: FactDelivery.DistributionCentreKey
+	toColumn: DimDistributionCentre.DistributionCentreKey
+
+relationship 595d0976-2f75-517f-b423-89e00021ca60
+	fromColumn: FactDelivery.CarrierKey
+	toColumn: DimCarrier.CarrierKey
+
+relationship 54f55194-f245-5384-949b-e3cb4de254c9
+	fromColumn: FactDelivery.PlannedDeliveryDateKey
+	toColumn: DimDate.DateKey
+
+relationship dd0071ff-5369-54b5-861f-b74505b775e7
+	isActive: false
+	fromColumn: FactDelivery.DispatchedDateKey
+	toColumn: DimDate.DateKey
+
+relationship accd6099-1383-5dc5-9bc5-17fdef059fb1
+	isActive: false
+	fromColumn: FactDelivery.DeliveredDateKey
+	toColumn: DimDate.DateKey
+
+relationship 80179d8e-c9da-5c88-8dc8-337240d14277
+	isActive: false
+	fromColumn: FactDelivery.OrderDateKey
+	toColumn: DimDate.DateKey

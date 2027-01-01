@@ -1,0 +1,95 @@
+/// SCD Type 1 logistics carrier dimension (7 active + 2 sentinel rows).
+table DimCarrier
+	lineageTag: 70dae9cc-41b2-50eb-9b30-b00f309b2b54
+
+	column CarrierKey
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: dee72dcb-46de-531a-b4d9-1e77b6657998
+		summarizeBy: none
+		sourceColumn: CarrierKey
+		displayFolder: Technical Keys
+
+	column 'Carrier Code'
+		dataType: string
+		lineageTag: fcad2160-1a52-5392-8c8b-ffd58385e3df
+		summarizeBy: none
+		sourceColumn: CarrierCode
+		displayFolder: Carrier
+
+	column Carrier
+		dataType: string
+		lineageTag: de06e94a-9326-579c-9186-640745dfedd1
+		summarizeBy: none
+		sourceColumn: CarrierName
+		displayFolder: Carrier
+
+	column 'Carrier Type'
+		dataType: string
+		lineageTag: 54a21bc0-2b84-54e5-9ec3-e7823ea0e366
+		summarizeBy: none
+		sourceColumn: CarrierType
+		displayFolder: Carrier
+
+	column 'Is Active'
+		dataType: boolean
+		lineageTag: 58fa7e72-4038-5624-a551-801797c195be
+		summarizeBy: none
+		sourceColumn: IsActive
+		displayFolder: Flags
+
+	column 'Is Inferred'
+		dataType: boolean
+		isHidden
+		lineageTag: 627c6ac2-23ab-5abf-a4d6-bec287105544
+		summarizeBy: none
+		sourceColumn: IsInferred
+		displayFolder: Audit
+
+	column 'Source Modified (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: a6da842e-3299-5940-a204-33966e972d02
+		summarizeBy: none
+		sourceColumn: SourceModifiedAtUtc
+		displayFolder: Audit
+
+	column 'Last Seen Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2652f790-547b-5d31-9856-c46a19bde0fc
+		summarizeBy: none
+		sourceColumn: LastSeenBatchID
+		displayFolder: Audit
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 1f51e21b-04da-5ec2-8f2c-c762d0f14547
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Audit
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: d1161453-ed2a-5951-bdba-8301bee1d02d
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Audit
+
+	partition DimCarrier = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="DimCarrier"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHash"})
+				in
+				    Cleaned

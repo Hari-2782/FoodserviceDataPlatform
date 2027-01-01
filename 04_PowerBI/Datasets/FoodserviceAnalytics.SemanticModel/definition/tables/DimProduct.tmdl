@@ -1,0 +1,183 @@
+/// SCD Type 2 product dimension with EffectiveFromUtc/EffectiveToUtc validity intervals (532 current + 2 sentinel rows).
+table DimProduct
+	lineageTag: bb1f04e5-42ca-5ce7-acb1-337205e05176
+
+	column ProductKey
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: 5b0168cc-31f4-55c6-b13c-c2eafae596e3
+		summarizeBy: none
+		sourceColumn: ProductKey
+		displayFolder: Technical Keys
+
+	column 'Product Code'
+		dataType: string
+		lineageTag: af66e364-6f9c-56c8-a1c3-7a861a44a4eb
+		summarizeBy: none
+		sourceColumn: ProductCode
+		displayFolder: Product
+
+	column Product
+		dataType: string
+		lineageTag: 787f0583-7bcd-5d20-8005-455c19dbc7c7
+		summarizeBy: none
+		sourceColumn: ProductName
+		displayFolder: Product
+
+	column 'Category Code'
+		dataType: string
+		lineageTag: 75bf2c83-da0c-5d34-90b6-ba9b687179a9
+		summarizeBy: none
+		sourceColumn: CategoryCode
+		displayFolder: Category
+
+	column Category
+		dataType: string
+		lineageTag: 73fc5ba9-eba7-5149-a54c-f8e409c6b9d5
+		summarizeBy: none
+		sourceColumn: CategoryName
+		displayFolder: Category
+
+	column 'Parent Category Code'
+		dataType: string
+		lineageTag: 2efa8246-d824-551e-836c-9a1fbe51aa00
+		summarizeBy: none
+		sourceColumn: ParentCategoryCode
+		displayFolder: Category
+
+	column 'Parent Category'
+		dataType: string
+		lineageTag: 9352f4e9-90f0-5c65-9738-540dcf2c600d
+		summarizeBy: none
+		sourceColumn: ParentCategoryName
+		displayFolder: Category
+
+	column 'Primary Supplier Code'
+		dataType: string
+		lineageTag: f6f0d543-16ac-54e6-b718-1b38c92bd16d
+		summarizeBy: none
+		sourceColumn: PrimarySupplierCode
+		displayFolder: Supplier
+
+	column 'Primary Supplier'
+		dataType: string
+		lineageTag: d25b1566-88fc-5b6a-8d3b-f36c72484da3
+		summarizeBy: none
+		sourceColumn: PrimarySupplierName
+		displayFolder: Supplier
+
+	column 'Unit of Measure'
+		dataType: string
+		lineageTag: 1d56e5b2-e1c9-5538-99a7-8bdcd2727f70
+		summarizeBy: none
+		sourceColumn: UnitOfMeasure
+		displayFolder: Product
+
+	column 'Standard Unit Cost (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 7f752232-82b4-5384-92ca-ca3f21bc8507
+		summarizeBy: none
+		sourceColumn: UnitCost
+		displayFolder: Pricing
+
+	column 'List Unit Price (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 757b7c28-03b6-53f7-b91a-ea07d62dede5
+		summarizeBy: none
+		sourceColumn: UnitPrice
+		displayFolder: Pricing
+
+	column 'Is Perishable'
+		dataType: boolean
+		lineageTag: 20a7bb42-e7c4-501f-8664-d8f2ad3c4fdd
+		summarizeBy: none
+		sourceColumn: IsPerishable
+		displayFolder: Flags
+
+	column 'Is Active'
+		dataType: boolean
+		lineageTag: cc3408ca-e0ba-549f-a5c2-c25538028a26
+		summarizeBy: none
+		sourceColumn: IsActive
+		displayFolder: Flags
+
+	column 'Effective From (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: e782e794-6479-56c6-8bd2-8901ef6991ee
+		summarizeBy: none
+		sourceColumn: EffectiveFromUtc
+		displayFolder: SCD2 History
+
+	column 'Effective To (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 14c6843b-dea6-5aa9-b565-4ab0218e158a
+		summarizeBy: none
+		sourceColumn: EffectiveToUtc
+		displayFolder: SCD2 History
+
+	column 'Is Current Version'
+		dataType: boolean
+		lineageTag: a6b4898b-7789-5669-8b62-75686455bda3
+		summarizeBy: none
+		sourceColumn: IsCurrent
+		displayFolder: SCD2 History
+
+	column 'Is Inferred'
+		dataType: boolean
+		isHidden
+		lineageTag: a8cd1f14-c48a-5e94-8b61-8a70aadd225c
+		summarizeBy: none
+		sourceColumn: IsInferred
+		displayFolder: Audit
+
+	column 'Source Created At'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: f72ac46f-bc26-5e6b-b8c2-3150ef16f5e7
+		summarizeBy: none
+		sourceColumn: SourceCreatedAt
+		displayFolder: Audit
+
+	column 'Last Seen Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1944be6f-5201-5041-aa14-e9b92d016d1b
+		summarizeBy: none
+		sourceColumn: LastSeenBatchID
+		displayFolder: Audit
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: a37639cb-e530-57fb-8334-0d08798cf492
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Audit
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: bd9c83b3-09f8-5f56-bd43-704b505bc820
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Audit
+
+	partition DimProduct = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="DimProduct"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHash"})
+				in
+				    Cleaned

@@ -1,0 +1,246 @@
+/// Sales order line grain (2,607 active rows, LKR currency).
+table FactSales
+	lineageTag: b921fdb7-e29f-58bd-bf98-7e674fc7ddbe
+
+	column SalesFactID
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: 10d49b30-0bcd-5751-a981-627bc50766c8
+		summarizeBy: none
+		sourceColumn: SalesFactID
+		displayFolder: Technical Keys
+
+	column OrderDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: cf563d86-553d-5d12-bca2-20650a6d86cb
+		summarizeBy: none
+		sourceColumn: OrderDateKey
+		displayFolder: Technical Keys
+
+	column RequiredDeliveryDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 7fa12193-06d1-5093-b2b1-c6c00adf3942
+		summarizeBy: none
+		sourceColumn: RequiredDeliveryDateKey
+		displayFolder: Technical Keys
+
+	column CustomerKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: ceb47544-4b97-506f-982f-f6f60fd270bd
+		summarizeBy: none
+		sourceColumn: CustomerKey
+		displayFolder: Technical Keys
+
+	column ProductKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: b29e9990-cdea-5d5d-aaba-32f14e5f682f
+		summarizeBy: none
+		sourceColumn: ProductKey
+		displayFolder: Technical Keys
+
+	column DistributionCentreKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: fa4b6271-97ec-5ec7-a7ca-797d4a130217
+		summarizeBy: none
+		sourceColumn: DistributionCentreKey
+		displayFolder: Technical Keys
+
+	column 'Source System'
+		dataType: string
+		isHidden
+		lineageTag: 89986ecc-6e55-5535-abc2-a577f72dfa2f
+		summarizeBy: none
+		sourceColumn: SourceSystemCode
+		displayFolder: Lineage
+
+	column 'Sales Order ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 180726c8-e82b-5eda-8820-4059debf69c8
+		summarizeBy: none
+		sourceColumn: SalesOrderID
+		displayFolder: Order Info
+
+	column 'Sales Order Line ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 4cd4bfb7-3ea8-566a-90fc-79e6cc335dda
+		summarizeBy: none
+		sourceColumn: SalesOrderLineID
+		displayFolder: Order Info
+
+	column 'Order Number'
+		dataType: string
+		lineageTag: c34ab26a-7005-5a4b-a74c-d246c6b2f527
+		summarizeBy: none
+		sourceColumn: OrderNumber
+		displayFolder: Order Info
+
+	column 'Source Order ID'
+		dataType: string
+		isHidden
+		lineageTag: d233aecd-0a46-5ddb-8d36-eba272b4b9cc
+		summarizeBy: none
+		sourceColumn: SourceOrderID
+		displayFolder: Lineage
+
+	column 'Source Order Line ID'
+		dataType: string
+		isHidden
+		lineageTag: 79701730-7f17-52c5-883b-740d265b5de5
+		summarizeBy: none
+		sourceColumn: SourceOrderLineID
+		displayFolder: Lineage
+
+	column 'Line #'
+		dataType: int64
+		formatString: 0
+		lineageTag: 38bffd08-a222-5e13-9978-115dde3ac5eb
+		summarizeBy: none
+		sourceColumn: LineNumber
+		displayFolder: Order Info
+
+	column 'Order Status'
+		dataType: string
+		lineageTag: 0c8588f5-1068-52d6-804d-33f91943e67b
+		summarizeBy: none
+		sourceColumn: OrderStatus
+		displayFolder: Order Info
+
+	column Currency
+		dataType: string
+		lineageTag: b95c30e5-69c3-5647-bdc9-f59f18a13844
+		summarizeBy: none
+		sourceColumn: CurrencyCode
+		displayFolder: Order Info
+
+	column 'Is Order Deleted'
+		dataType: boolean
+		isHidden
+		lineageTag: 8bd28bd0-5146-56f6-a9af-f21f428a35dd
+		summarizeBy: none
+		sourceColumn: IsOrderDeleted
+		displayFolder: Flags
+
+	column 'Is Line Deleted'
+		dataType: boolean
+		isHidden
+		lineageTag: a748a36e-f55f-57b2-949b-f973ca5b28ca
+		summarizeBy: none
+		sourceColumn: IsLineDeleted
+		displayFolder: Flags
+
+	column 'Ordered Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 05f10333-a661-5f33-adb4-24d487b5064b
+		summarizeBy: sum
+		sourceColumn: OrderedQuantity
+		displayFolder: Amounts
+
+	column 'Unit Price (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 054b2ad1-38b6-5e5d-8fdb-2a8f6625adbc
+		summarizeBy: none
+		sourceColumn: UnitPrice
+		displayFolder: Amounts
+
+	column 'Discount Rate'
+		dataType: decimal
+		formatString: 0.00%
+		lineageTag: 2c099c5d-51a8-5fbe-948e-d44ceddbab63
+		summarizeBy: none
+		sourceColumn: DiscountRate
+		displayFolder: Amounts
+
+	column 'Discount Amount (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: f36c69c6-030e-563c-a8e3-a1cb9b18adf4
+		summarizeBy: sum
+		sourceColumn: DiscountAmount
+		displayFolder: Amounts
+
+	column 'Gross Line Amount (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: be9240b2-83c5-5568-9a1e-869a8732cb1b
+		summarizeBy: sum
+		sourceColumn: GrossLineAmount
+		displayFolder: Amounts
+
+	column 'Net Line Total (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 6f4be8c7-3cd5-51ea-9699-4f3fca88fe6f
+		summarizeBy: sum
+		sourceColumn: NetLineTotal
+		displayFolder: Amounts
+
+	column 'Allocated Tax (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 154b79d5-769c-5e55-a176-6c81150c1688
+		summarizeBy: sum
+		sourceColumn: AllocatedTaxAmount
+		displayFolder: Amounts
+
+	column 'Line Total With Tax (LKR)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 8392caa1-8c9f-55cb-9b2f-0637487a08f7
+		summarizeBy: sum
+		sourceColumn: LineTotalWithTax
+		displayFolder: Amounts
+
+	column 'Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 466e4439-5953-55b9-bcf7-f97ca55a4413
+		summarizeBy: none
+		sourceColumn: BatchID
+		displayFolder: Lineage
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: eabedcbd-db73-5560-a53a-a32e2c74cfa6
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Lineage
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 55c00028-ff14-5504-bc9f-45a9df4f7cf6
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Lineage
+
+	partition FactSales = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="FactSales"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHash"})
+				in
+				    Cleaned
