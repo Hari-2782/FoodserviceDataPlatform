@@ -1,0 +1,109 @@
+/// SCD Type 1 distribution centre dimension (14 active + 2 sentinel rows).
+table DimDistributionCentre
+	lineageTag: 7a923345-dd0a-5116-b778-68c2be5a7fa1
+
+	column DistributionCentreKey
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: fcf5dbb9-f7b4-5eb9-96de-272cd25ea256
+		summarizeBy: none
+		sourceColumn: DistributionCentreKey
+		displayFolder: Technical Keys
+
+	column 'Centre Code'
+		dataType: string
+		lineageTag: f72ac59c-f235-5def-9813-d599a97ce4c9
+		summarizeBy: none
+		sourceColumn: CentreCode
+		displayFolder: Distribution Centre
+
+	column 'Distribution Centre'
+		dataType: string
+		lineageTag: 6f8747e9-1809-55e7-b32b-87003321f954
+		summarizeBy: none
+		sourceColumn: CentreName
+		displayFolder: Distribution Centre
+
+	column City
+		dataType: string
+		lineageTag: ddde7e45-d1d9-5192-ad51-cafb4e2d6464
+		summarizeBy: none
+		sourceColumn: City
+		displayFolder: Geography
+
+	column Province
+		dataType: string
+		lineageTag: 16dcbb7b-1a39-54c6-9826-2c487bf0169c
+		summarizeBy: none
+		sourceColumn: Province
+		displayFolder: Geography
+
+	column Country
+		dataType: string
+		lineageTag: 869ce9d4-1a4e-51fa-bf5c-e9b576d183a3
+		summarizeBy: none
+		sourceColumn: Country
+		displayFolder: Geography
+
+	column 'Is Active'
+		dataType: boolean
+		lineageTag: c2c605a7-7bd7-5730-b31f-9fa699f40ac2
+		summarizeBy: none
+		sourceColumn: IsActive
+		displayFolder: Flags
+
+	column 'Is Inferred'
+		dataType: boolean
+		isHidden
+		lineageTag: 4b25cfaf-19c6-538b-ba0e-62380d13141a
+		summarizeBy: none
+		sourceColumn: IsInferred
+		displayFolder: Audit
+
+	column 'Source Created At'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: e04e6dd7-69d8-57ce-adb3-24dbd13d26e5
+		summarizeBy: none
+		sourceColumn: SourceCreatedAt
+		displayFolder: Audit
+
+	column 'Last Seen Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 83053118-f812-5b49-a1ae-f6864d813fc6
+		summarizeBy: none
+		sourceColumn: LastSeenBatchID
+		displayFolder: Audit
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 02c2aa3b-c62d-59c4-ba57-826bccffc5b6
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Audit
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: b9879d02-532c-5ea8-a7da-3b0d1908521e
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Audit
+
+	partition DimDistributionCentre = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="DimDistributionCentre"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHash"})
+				in
+				    Cleaned

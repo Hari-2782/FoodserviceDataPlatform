@@ -1,0 +1,161 @@
+/// Enterprise calendar dimension (2020-01-01 to 2030-12-31 plus sentinel rows 1900-01-01 and 9999-12-31).
+table DimDate
+	lineageTag: 2f87f567-5ead-5bc3-bc5f-778559f1fc89
+	dataCategory: Time
+
+	column DateKey
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: 73f75766-fbc1-53d8-8df2-99238dd40a68
+		summarizeBy: none
+		sourceColumn: DateKey
+		displayFolder: Technical Keys
+
+	column Date
+		dataType: dateTime
+		formatString: yyyy-MM-dd
+		lineageTag: 22e5265e-5b3e-5373-9df1-4b53bed5cafb
+		summarizeBy: none
+		sourceColumn: FullDate
+		displayFolder: Calendar
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: ae61963e-a527-5fc3-9233-ae2b247b3543
+		summarizeBy: none
+		sourceColumn: CalendarYear
+		displayFolder: Calendar
+
+	column 'Quarter Number'
+		dataType: int64
+		formatString: 0
+		lineageTag: e9f40c08-98c7-5f8b-8839-52c560d2fab8
+		summarizeBy: none
+		sourceColumn: QuarterNumber
+		displayFolder: Calendar
+
+	column Quarter
+		dataType: string
+		lineageTag: f54a63ed-ee83-5f01-8f92-18dc51efbf24
+		summarizeBy: none
+		sourceColumn: QuarterName
+		displayFolder: Calendar
+		sortByColumn: 'Quarter Number'
+
+	column 'Month Number'
+		dataType: int64
+		formatString: 0
+		lineageTag: 08048ecb-2ee3-59f8-9703-f8178d042621
+		summarizeBy: none
+		sourceColumn: MonthNumber
+		displayFolder: Calendar
+
+	column Month
+		dataType: string
+		lineageTag: 68d86b16-d268-54dc-9200-f4aaeada45c6
+		summarizeBy: none
+		sourceColumn: MonthName
+		displayFolder: Calendar
+		sortByColumn: 'Month Number'
+
+	column 'Month Short'
+		dataType: string
+		lineageTag: 306b979b-ff48-57df-b84e-447ec1e05999
+		summarizeBy: none
+		sourceColumn: MonthShortName
+		displayFolder: Calendar
+		sortByColumn: 'Month Number'
+
+	column 'Year-Month'
+		dataType: string
+		lineageTag: d862b2ed-31d5-5b29-b8f6-506f8ce1e416
+		summarizeBy: none
+		sourceColumn: YearMonth
+		displayFolder: Calendar
+
+	column 'Day of Month'
+		dataType: int64
+		formatString: 0
+		lineageTag: 95f55f79-54c1-576a-b9b0-b7d9d302d6ac
+		summarizeBy: none
+		sourceColumn: DayOfMonth
+		displayFolder: Calendar
+
+	column 'Day of Year'
+		dataType: int64
+		formatString: 0
+		lineageTag: e76cf5ea-293f-5ccc-9614-badd26f32f8f
+		summarizeBy: none
+		sourceColumn: DayOfYear
+		displayFolder: Calendar
+
+	column 'Day of Week #'
+		dataType: int64
+		formatString: 0
+		lineageTag: 2a66a08f-f46c-598e-a844-341e373e2dba
+		summarizeBy: none
+		sourceColumn: DayOfWeekNum
+		displayFolder: Calendar
+
+	column 'Day Name'
+		dataType: string
+		lineageTag: 3add2d5c-15ec-5d28-8b9e-83212284c447
+		summarizeBy: none
+		sourceColumn: DayName
+		displayFolder: Calendar
+		sortByColumn: 'Day of Week #'
+
+	column 'Week of Year'
+		dataType: int64
+		formatString: 0
+		lineageTag: 2921198c-e574-53ce-a834-df689894f692
+		summarizeBy: none
+		sourceColumn: WeekOfYear
+		displayFolder: Calendar
+
+	column 'Is Weekend'
+		dataType: boolean
+		lineageTag: 1f6609c4-71e6-5ccd-aa00-f8e5385d9f2c
+		summarizeBy: none
+		sourceColumn: IsWeekend
+		displayFolder: Flags
+
+	column 'Is Month End'
+		dataType: boolean
+		lineageTag: bdd97e03-a8b8-5a17-a58d-25dfcf4f8603
+		summarizeBy: none
+		sourceColumn: IsMonthEnd
+		displayFolder: Flags
+
+	column 'Is Quarter End'
+		dataType: boolean
+		lineageTag: 9aa8b35e-d3af-5247-8d4c-2f70eb615e6f
+		summarizeBy: none
+		sourceColumn: IsQuarterEnd
+		displayFolder: Flags
+
+	column 'Is Year End'
+		dataType: boolean
+		lineageTag: 4c47f0dc-75c2-57e2-8ebf-7b0ebfefe3e2
+		summarizeBy: none
+		sourceColumn: IsYearEnd
+		displayFolder: Flags
+
+	column 'Is Sentinel Date'
+		dataType: boolean
+		lineageTag: 6be80f6f-9310-5c38-af68-f7596b1a1a94
+		summarizeBy: none
+		sourceColumn: IsSentinel
+		displayFolder: Flags
+
+	partition DimDate = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="DimDate"]}[Data]
+				in
+				    Nav

@@ -1,0 +1,191 @@
+/// Centralized enterprise KPI measures (Sales, Procurement, Inventory, Delivery & OTIF).
+table _Measures
+	lineageTag: 8d314c21-989d-52a1-a4c3-3fd2d55db92f
+
+	/// Active sales revenue including allocated tax (LKR).
+	measure 'Total Sales Revenue' = CALCULATE(SUM(FactSales[Line Total With Tax (LKR)]), KEEPFILTERS(FactSales[Is Order Deleted] = FALSE()), KEEPFILTERS(FactSales[Is Line Deleted] = FALSE()))
+		formatString: "LKR" #,0.00
+		displayFolder: Sales
+		lineageTag: ed44bf3f-0bfc-55b7-b23e-b1245d6d0345
+
+	/// Active net sales excluding tax (LKR).
+	measure 'Total Sales Net' = CALCULATE(SUM(FactSales[Net Line Total (LKR)]), KEEPFILTERS(FactSales[Is Order Deleted] = FALSE()), KEEPFILTERS(FactSales[Is Line Deleted] = FALSE()))
+		formatString: "LKR" #,0.00
+		displayFolder: Sales
+		lineageTag: cc381eac-4ffd-5ad4-8ab8-89310563e463
+
+	/// Active allocated sales tax (LKR).
+	measure 'Total Sales Tax' = CALCULATE(SUM(FactSales[Allocated Tax (LKR)]), KEEPFILTERS(FactSales[Is Order Deleted] = FALSE()), KEEPFILTERS(FactSales[Is Line Deleted] = FALSE()))
+		formatString: "LKR" #,0.00
+		displayFolder: Sales
+		lineageTag: 0f2b7942-f84b-5134-bade-4ae4ee82aa03
+
+	/// Distinct active sales orders.
+	measure 'Sales Order Count' = CALCULATE(DISTINCTCOUNT(FactSales[Sales Order ID]), KEEPFILTERS(FactSales[Is Order Deleted] = FALSE()), KEEPFILTERS(FactSales[Is Line Deleted] = FALSE()))
+		formatString: #,0
+		displayFolder: Sales
+		lineageTag: cd9bf353-9226-5bc1-ba71-eab4b43734c4
+
+	/// Active sales order lines.
+	measure 'Sales Line Count' = CALCULATE(COUNTROWS(FactSales), KEEPFILTERS(FactSales[Is Order Deleted] = FALSE()), KEEPFILTERS(FactSales[Is Line Deleted] = FALSE()))
+		formatString: #,0
+		displayFolder: Sales
+		lineageTag: 99d65265-8576-54a9-b663-d10fc9dd3bb1
+
+	/// Average active sales revenue per distinct order (LKR).
+	measure 'Average Order Value' = DIVIDE([Total Sales Revenue], [Sales Order Count], BLANK())
+		formatString: "LKR" #,0.00
+		displayFolder: Sales
+		lineageTag: 2eb89dd0-a19e-51ca-b35e-298da8428aa0
+
+	/// Active purchase order value including allocated tax (LKR).
+	measure 'Total Purchase Value' = CALCULATE(SUM(FactPurchase[Line Total With Tax (LKR)]), KEEPFILTERS(FactPurchase[Is Order Deleted] = FALSE()), KEEPFILTERS(FactPurchase[Is Line Deleted] = FALSE()))
+		formatString: "LKR" #,0.00
+		displayFolder: Procurement
+		lineageTag: 0c490a7d-26f0-5c62-beb7-76aecf5e3ee3
+
+	/// Active net purchase value excluding tax (LKR).
+	measure 'Total Purchase Net' = CALCULATE(SUM(FactPurchase[Net Line Total (LKR)]), KEEPFILTERS(FactPurchase[Is Order Deleted] = FALSE()), KEEPFILTERS(FactPurchase[Is Line Deleted] = FALSE()))
+		formatString: "LKR" #,0.00
+		displayFolder: Procurement
+		lineageTag: 52fe55d7-8065-5a7f-a5c3-fcfa2ac670d4
+
+	/// Distinct active purchase orders.
+	measure 'Purchase Order Count' = CALCULATE(DISTINCTCOUNT(FactPurchase[Purchase Order ID]), KEEPFILTERS(FactPurchase[Is Order Deleted] = FALSE()), KEEPFILTERS(FactPurchase[Is Line Deleted] = FALSE()))
+		formatString: #,0
+		displayFolder: Procurement
+		lineageTag: 30665527-00ea-5a35-89c0-35489eff1bd7
+
+	/// Total received quantity across active receipt lines.
+	measure 'Receipt Quantity' = CALCULATE(SUM(FactPurchaseReceipt[Received Quantity]), KEEPFILTERS(FactPurchaseReceipt[Is Receipt Deleted] = FALSE()), KEEPFILTERS(FactPurchaseReceipt[Is Line Deleted] = FALSE()), KEEPFILTERS(FactPurchaseReceipt[Is Order Deleted] = FALSE()))
+		formatString: #,0.0
+		displayFolder: Procurement
+		lineageTag: b01e717d-22a2-5454-8c4f-21c1b55b9caf
+
+	/// Total accepted quantity across active receipt lines.
+	measure 'Accepted Quantity' = CALCULATE(SUM(FactPurchaseReceipt[Accepted Quantity]), KEEPFILTERS(FactPurchaseReceipt[Is Receipt Deleted] = FALSE()), KEEPFILTERS(FactPurchaseReceipt[Is Line Deleted] = FALSE()), KEEPFILTERS(FactPurchaseReceipt[Is Order Deleted] = FALSE()))
+		formatString: #,0.0
+		displayFolder: Procurement
+		lineageTag: ae23d928-4a62-56a4-830d-87ba8e516935
+
+	/// Total rejected quantity across active receipt lines.
+	measure 'Rejected Quantity' = CALCULATE(SUM(FactPurchaseReceipt[Rejected Quantity]), KEEPFILTERS(FactPurchaseReceipt[Is Receipt Deleted] = FALSE()), KEEPFILTERS(FactPurchaseReceipt[Is Line Deleted] = FALSE()), KEEPFILTERS(FactPurchaseReceipt[Is Order Deleted] = FALSE()))
+		formatString: #,0.0
+		displayFolder: Procurement
+		lineageTag: 0f9e8e9c-995f-5fc1-b6b3-925ed2e3a22e
+
+	/// Total append-only inventory ledger transactions.
+	measure 'Inventory Transaction Count' = COUNTROWS(FactInventoryTransaction)
+		formatString: #,0
+		displayFolder: Inventory
+		lineageTag: a8bbcb8e-25d2-5d72-92de-088a6532fa60
+
+	/// Gross absolute movement volume (Inbound + Outbound).
+	measure 'Total Movement Quantity' = SUM(FactInventoryTransaction[Absolute Movement Qty])
+		formatString: #,0.0
+		displayFolder: Inventory
+		lineageTag: 4ac9f4a0-eee9-5ce2-85e9-f9f832222d75
+
+	/// Signed net inventory balance change.
+	measure 'Net Movement Quantity' = SUM(FactInventoryTransaction[Net Quantity Change])
+		formatString: #,0.0
+		displayFolder: Inventory
+		lineageTag: 516a2077-24f5-5919-8cfc-e7eb28f615b1
+
+	/// Total inbound inventory movement quantity.
+	measure 'Inbound Quantity' = SUM(FactInventoryTransaction[Inbound Quantity])
+		formatString: #,0.0
+		displayFolder: Inventory
+		lineageTag: 8db5a693-802f-5aae-bd80-a6896e3fcafa
+
+	/// Total outbound inventory movement quantity.
+	measure 'Outbound Quantity' = SUM(FactInventoryTransaction[Outbound Quantity])
+		formatString: #,0.0
+		displayFolder: Inventory
+		lineageTag: 9d3444db-977f-55a5-85f8-4c781be9b5cc
+
+	/// Distinct non-deleted deliveries.
+	measure 'Total Deliveries' = CALCULATE(DISTINCTCOUNT(FactDelivery[Delivery ID]), KEEPFILTERS(FactDelivery[Is Delivery Deleted] = FALSE()), KEEPFILTERS(FactDelivery[Is Line Deleted] = FALSE()))
+		formatString: #,0
+		displayFolder: Delivery & OTIF
+		lineageTag: 75a03836-10da-51a6-9579-6d53490a843e
+
+	/// Delivered quantity on active non-cancelled delivery lines (preserves Delivery Status filter context).
+	measure 'Delivered Quantity' = CALCULATE(SUM(FactDelivery[Delivered Quantity]), KEEPFILTERS(FactDelivery[Is Delivery Deleted] = FALSE()), KEEPFILTERS(FactDelivery[Is Line Deleted] = FALSE()), KEEPFILTERS(FactDelivery[Delivery Status] <> "Cancelled"))
+		formatString: #,0.0
+		displayFolder: Delivery & OTIF
+		lineageTag: 84df5681-edb3-53cf-9d7f-42a440e4366a
+
+	/// Returned quantity on active non-cancelled delivery lines (preserves Delivery Status filter context).
+	measure 'Returned Quantity' = CALCULATE(SUM(FactDelivery[Returned Quantity]), KEEPFILTERS(FactDelivery[Is Delivery Deleted] = FALSE()), KEEPFILTERS(FactDelivery[Is Line Deleted] = FALSE()), KEEPFILTERS(FactDelivery[Delivery Status] <> "Cancelled"))
+		formatString: #,0.0
+		displayFolder: Delivery & OTIF
+		lineageTag: 99174f51-263a-5489-aa70-642cb73d5fcc
+
+	/// Known-outcome On-Time rate (excludes NULL timeliness; returns 0.00% when known rows > 0 and 0 passed). NOTE: 0.00% on SML02 due to synthetic DeliveredAtUtc timestamp artifact.
+	measure 'On-Time Delivery Rate' =
+			VAR _Known = CALCULATE(COUNTROWS(FactDelivery), NOT(ISBLANK(FactDelivery[Is On Time])))
+			VAR _Pass  = COALESCE(CALCULATE(COUNTROWS(FactDelivery), FactDelivery[Is On Time] = TRUE()), 0)
+			RETURN IF(_Known > 0, DIVIDE(_Pass, _Known), BLANK())
+		formatString: 0.00%
+		displayFolder: Delivery & OTIF
+		lineageTag: 5cabd4e4-d4fe-5247-836e-8e709be1d5fa
+
+	/// Known-outcome In-Full rate across final non-cancelled delivery lines.
+	measure 'In-Full Delivery Rate' =
+			VAR _Known = CALCULATE(COUNTROWS(FactDelivery), NOT(ISBLANK(FactDelivery[Is In Full])))
+			VAR _Pass  = COALESCE(CALCULATE(COUNTROWS(FactDelivery), FactDelivery[Is In Full] = TRUE()), 0)
+			RETURN IF(_Known > 0, DIVIDE(_Pass, _Known), BLANK())
+		formatString: 0.00%
+		displayFolder: Delivery & OTIF
+		lineageTag: 5e2a5857-5d73-5770-a575-d813446d168b
+
+	/// Known-outcome OTIF rate (excludes NULL/unknown; returns 0.00% when known rows > 0 and 0 passed). NOTE: 0.00% on SML02 due to synthetic DeliveredAtUtc timestamp artifact.
+	measure 'Known-Outcome OTIF Rate' =
+			VAR _Known = CALCULATE(COUNTROWS(FactDelivery), NOT(ISBLANK(FactDelivery[Is OTIF])))
+			VAR _Pass  = COALESCE(CALCULATE(COUNTROWS(FactDelivery), FactDelivery[Is OTIF] = TRUE()), 0)
+			RETURN IF(_Known > 0, DIVIDE(_Pass, _Known), BLANK())
+		formatString: 0.00%
+		displayFolder: Delivery & OTIF
+		lineageTag: f3b33170-fb99-5bb9-849c-6ecb30b3b7cf
+
+	/// Final non-cancelled lines where OTIF is unknown (preserves Delivery Status filter context).
+	measure 'Unknown OTIF Line Count' = COALESCE(CALCULATE(COUNTROWS(FactDelivery), ISBLANK(FactDelivery[Is OTIF]), KEEPFILTERS(NOT(FactDelivery[Delivery Status] IN {"Cancelled", "Planned", "Picking", "Dispatched", "InTransit"})), KEEPFILTERS(FactDelivery[Is Delivery Deleted] = FALSE()), KEEPFILTERS(FactDelivery[Is Line Deleted] = FALSE())), 0)
+		formatString: #,0
+		displayFolder: Delivery & OTIF
+		lineageTag: b6aa052d-7429-559f-a6b4-426a384e687f
+
+	/// Share of active non-cancelled lines with unknown OTIF outcome (preserves Delivery Status filter context).
+	measure 'Unknown OTIF Percentage' =
+			VAR _Denom = CALCULATE(COUNTROWS(FactDelivery), KEEPFILTERS(FactDelivery[Delivery Status] <> "Cancelled"), KEEPFILTERS(FactDelivery[Is Delivery Deleted] = FALSE()), KEEPFILTERS(FactDelivery[Is Line Deleted] = FALSE()))
+			RETURN IF(_Denom > 0, DIVIDE([Unknown OTIF Line Count], _Denom, 0), BLANK())
+		formatString: 0.00%
+		displayFolder: Delivery & OTIF
+		lineageTag: 9a793cda-9d52-5706-94b8-89225f1eec63
+
+	/// Role-playing date example: evaluates Delivered Quantity along DeliveredDateKey.
+	measure 'Delivered Qty (By Delivered Date)' = CALCULATE([Delivered Quantity], USERELATIONSHIP(FactDelivery[DeliveredDateKey], DimDate[DateKey]))
+		formatString: #,0.0
+		displayFolder: Delivery & OTIF
+		lineageTag: d4212b6b-0dc4-579c-84d2-ad628779fdcd
+
+	/// Role-playing date example: evaluates Delivered Quantity along DispatchedDateKey.
+	measure 'Delivered Qty (By Dispatched Date)' = CALCULATE([Delivered Quantity], USERELATIONSHIP(FactDelivery[DispatchedDateKey], DimDate[DateKey]))
+		formatString: #,0.0
+		displayFolder: Delivery & OTIF
+		lineageTag: 92a35b6c-2b32-5948-84ed-781d8f6277ee
+
+	column _Placeholder
+		dataType: int64
+		isHidden
+		lineageTag: 64a66127-350e-53fb-9554-8765f5a006a1
+		summarizeBy: none
+		sourceColumn: _Placeholder
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [_Placeholder = Int64.Type], {})
+				in
+				    Source

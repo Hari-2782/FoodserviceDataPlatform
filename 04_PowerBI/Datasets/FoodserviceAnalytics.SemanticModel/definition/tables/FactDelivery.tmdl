@@ -1,0 +1,361 @@
+/// Delivery line grain (2,607 rows; 90 Cancelled, 2,517 non-cancelled active; nullable ShortQuantity & OTIF KPIs per ADR-011).
+table FactDelivery
+	lineageTag: 16697a56-3d8a-5917-b174-9b5609ba58e9
+
+	column DeliveryFactID
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: 98ccaebf-2dcb-50f4-adac-4c1663a823c9
+		summarizeBy: none
+		sourceColumn: DeliveryFactID
+		displayFolder: Technical Keys
+
+	column PlannedDeliveryDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 16bbac9e-d253-50fb-9621-61ed24b619a1
+		summarizeBy: none
+		sourceColumn: PlannedDeliveryDateKey
+		displayFolder: Technical Keys
+
+	column DispatchedDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 67c05118-180c-5367-b218-38f04b2452bf
+		summarizeBy: none
+		sourceColumn: DispatchedDateKey
+		displayFolder: Technical Keys
+
+	column DeliveredDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a0cb09ff-9469-5c00-bc39-d5d0d5756b6b
+		summarizeBy: none
+		sourceColumn: DeliveredDateKey
+		displayFolder: Technical Keys
+
+	column OrderDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f537e553-0b40-5bd5-ae9b-b641f5c78d82
+		summarizeBy: none
+		sourceColumn: OrderDateKey
+		displayFolder: Technical Keys
+
+	column CustomerKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 31c5a7e2-651e-5db6-b149-631eeca345cf
+		summarizeBy: none
+		sourceColumn: CustomerKey
+		displayFolder: Technical Keys
+
+	column ProductKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a51b2fc3-5526-545c-adbf-b5c75bbdad2f
+		summarizeBy: none
+		sourceColumn: ProductKey
+		displayFolder: Technical Keys
+
+	column DistributionCentreKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2a773bfa-7330-5386-9429-069fe348f6cf
+		summarizeBy: none
+		sourceColumn: DistributionCentreKey
+		displayFolder: Technical Keys
+
+	column CarrierKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d9a75598-37c2-576c-bafd-dbd66add9196
+		summarizeBy: none
+		sourceColumn: CarrierKey
+		displayFolder: Technical Keys
+
+	column 'Source System'
+		dataType: string
+		isHidden
+		lineageTag: 5ae88934-c5cc-53d6-bfbe-32bac5d06588
+		summarizeBy: none
+		sourceColumn: SourceSystemCode
+		displayFolder: Lineage
+
+	column 'Delivery ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1857ebc4-9a92-55f5-98c5-f6f978a30ecd
+		summarizeBy: none
+		sourceColumn: DeliveryID
+		displayFolder: Delivery Info
+
+	column 'Delivery Line ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a5e2bf87-8879-5de3-9fbe-c2e5a296ce9e
+		summarizeBy: none
+		sourceColumn: DeliveryLineID
+		displayFolder: Delivery Info
+
+	column 'Delivery Number'
+		dataType: string
+		lineageTag: 5014695d-64c6-5d77-8f29-7d8ab15e4850
+		summarizeBy: none
+		sourceColumn: DeliveryNumber
+		displayFolder: Delivery Info
+
+	column 'Sales Order ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 6d50084b-8e50-5eb9-a864-4ef462d354fb
+		summarizeBy: none
+		sourceColumn: SalesOrderID
+		displayFolder: Delivery Info
+
+	column 'Sales Order Line ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 980b3e1d-67fc-5b3b-95f7-0f3e8525c965
+		summarizeBy: none
+		sourceColumn: SalesOrderLineID
+		displayFolder: Delivery Info
+
+	column 'Order Number'
+		dataType: string
+		lineageTag: 51594e59-69bd-55a2-b907-ca18658390ee
+		summarizeBy: none
+		sourceColumn: OrderNumber
+		displayFolder: Delivery Info
+
+	column 'Source Delivery Line ID'
+		dataType: string
+		isHidden
+		lineageTag: 2ea3b0ac-40ec-5139-9cb4-0de45f6c5c0a
+		summarizeBy: none
+		sourceColumn: SourceDeliveryLineID
+		displayFolder: Lineage
+
+	column 'Line #'
+		dataType: int64
+		formatString: 0
+		lineageTag: 8855c4b7-8a29-5d0e-9d9f-e22b43fc6d64
+		summarizeBy: none
+		sourceColumn: LineNumber
+		displayFolder: Delivery Info
+
+	column 'Route Code'
+		dataType: string
+		lineageTag: 58f757ff-376c-5630-ad90-e16e58f3934b
+		summarizeBy: none
+		sourceColumn: RouteCode
+		displayFolder: Delivery Info
+
+	column 'Stop Sequence'
+		dataType: int64
+		formatString: 0
+		lineageTag: 8dc2cbb2-7e38-5b66-93c5-ef0250ad9227
+		summarizeBy: none
+		sourceColumn: StopSequence
+		displayFolder: Delivery Info
+
+	column 'Vehicle Code'
+		dataType: string
+		lineageTag: e8d24a04-5ad2-5c58-b1b2-2165b747813e
+		summarizeBy: none
+		sourceColumn: VehicleCode
+		displayFolder: Delivery Info
+
+	column 'Lot Number'
+		dataType: string
+		lineageTag: 3eb23809-a4f5-506e-82fb-d69c64cdc170
+		summarizeBy: none
+		sourceColumn: LotNumber
+		displayFolder: Delivery Info
+
+	column 'Delivery Status'
+		dataType: string
+		lineageTag: 3c1b7c17-7abf-52f8-af4f-ec51dad1d710
+		summarizeBy: none
+		sourceColumn: DeliveryStatus
+		displayFolder: Delivery Info
+
+	column 'POD Reference'
+		dataType: string
+		lineageTag: 2fa81f78-f4e6-5d9a-b078-91f6f16ac90c
+		summarizeBy: none
+		sourceColumn: ProofOfDeliveryRef
+		displayFolder: Delivery Info
+
+	column 'Received By'
+		dataType: string
+		lineageTag: 945bda8f-cb62-56cf-8561-4ead95bef743
+		summarizeBy: none
+		sourceColumn: ReceivedByName
+		displayFolder: Delivery Info
+
+	column 'Failure Reason'
+		dataType: string
+		lineageTag: b704415e-5394-5c1d-a063-aa6628542af8
+		summarizeBy: none
+		sourceColumn: FailureReason
+		displayFolder: Exceptions
+
+	column 'Line Exception Reason'
+		dataType: string
+		lineageTag: d2c138fa-e1dc-51a3-bafc-7c94296285e8
+		summarizeBy: none
+		sourceColumn: LineExceptionReason
+		displayFolder: Exceptions
+
+	column 'Dispatched At (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 6b299626-b088-56df-8cba-84de284827fe
+		summarizeBy: none
+		sourceColumn: DispatchedAtUtc
+		displayFolder: Timestamps
+
+	column 'Delivered At (UTC)'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 552fc380-b51a-5c5e-9683-d0b147d120e2
+		summarizeBy: none
+		sourceColumn: DeliveredAtUtc
+		displayFolder: Timestamps
+
+	column 'Is Delivery Deleted'
+		dataType: boolean
+		isHidden
+		lineageTag: 63e4015d-76ce-56e2-85f8-bfb16f98c9bf
+		summarizeBy: none
+		sourceColumn: IsDeliveryDeleted
+		displayFolder: Flags
+
+	column 'Is Line Deleted'
+		dataType: boolean
+		isHidden
+		lineageTag: 9e3b6f76-460b-51f9-901b-db113e653c3e
+		summarizeBy: none
+		sourceColumn: IsLineDeleted
+		displayFolder: Flags
+
+	column 'Planned Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: c6aadc2b-2e5f-5f30-80cd-61431ebfcff3
+		summarizeBy: sum
+		sourceColumn: PlannedQuantity
+		displayFolder: Quantities
+
+	column 'Dispatched Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 3d3d594f-b659-5386-bcd1-354d0009d82d
+		summarizeBy: sum
+		sourceColumn: DispatchedQuantity
+		displayFolder: Quantities
+
+	column 'Delivered Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: f7c5c4b6-636d-5d8c-827c-d326e4e42d08
+		summarizeBy: sum
+		sourceColumn: DeliveredQuantity
+		displayFolder: Quantities
+
+	column 'Returned Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: b7171b71-39bd-53d4-b38c-05a357bced13
+		summarizeBy: sum
+		sourceColumn: ReturnedQuantity
+		displayFolder: Quantities
+
+	column 'Short Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 78005d39-f984-5a9c-9d16-2138b1a61816
+		summarizeBy: sum
+		sourceColumn: ShortQuantity
+		displayFolder: Quantities
+
+	column 'Dispatch to Delivery (hrs)'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 991002e1-a184-50d9-a0bb-3ab859c450f7
+		summarizeBy: average
+		sourceColumn: DispatchToDeliveryHours
+		displayFolder: OTIF Flags
+
+	column 'Is On Time'
+		dataType: boolean
+		lineageTag: 2faf1db3-0dc8-5124-95e2-4aa86a2c5100
+		summarizeBy: none
+		sourceColumn: IsDeliveredOnTime
+		displayFolder: OTIF Flags
+
+	column 'Is In Full'
+		dataType: boolean
+		lineageTag: 0220ee94-d598-5327-a95d-6080b5bba568
+		summarizeBy: none
+		sourceColumn: IsInFull
+		displayFolder: OTIF Flags
+
+	column 'Is OTIF'
+		dataType: boolean
+		lineageTag: b422ef07-0afd-56d3-a471-eedaac33b335
+		summarizeBy: none
+		sourceColumn: IsOTIF
+		displayFolder: OTIF Flags
+
+	column 'Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 6aa9cdd3-8a5f-54cb-9e5b-e060bb8f4a6c
+		summarizeBy: none
+		sourceColumn: BatchID
+		displayFolder: Lineage
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: a706416c-863f-5655-b0ea-270ad1f41091
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Lineage
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 4d383ad9-33a3-5e57-b8ed-5da974a69759
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Lineage
+
+	partition FactDelivery = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="FactDelivery"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHash"})
+				in
+				    Cleaned

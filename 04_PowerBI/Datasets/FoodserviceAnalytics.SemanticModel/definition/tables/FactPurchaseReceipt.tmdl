@@ -1,0 +1,278 @@
+/// Purchase receipt line grain (1,044 active rows).
+table FactPurchaseReceipt
+	lineageTag: 4dc4fa35-6b07-53d4-b6c7-146f3da24107
+
+	column PurchaseReceiptFactID
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: 0547f522-1212-5292-b626-9f24a0ba5f6a
+		summarizeBy: none
+		sourceColumn: PurchaseReceiptFactID
+		displayFolder: Technical Keys
+
+	column ReceiptDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 789e8480-cb9a-5f73-835f-242c2d834801
+		summarizeBy: none
+		sourceColumn: ReceiptDateKey
+		displayFolder: Technical Keys
+
+	column OrderDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a264e7a3-ca84-57dc-ac63-98831592a532
+		summarizeBy: none
+		sourceColumn: OrderDateKey
+		displayFolder: Technical Keys
+
+	column ExpectedDeliveryDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 422848c5-b2a5-5f19-9c4b-6be35f907b7a
+		summarizeBy: none
+		sourceColumn: ExpectedDeliveryDateKey
+		displayFolder: Technical Keys
+
+	column ExpiryDateKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 914bb0d5-54de-50f0-86a8-62786980f631
+		summarizeBy: none
+		sourceColumn: ExpiryDateKey
+		displayFolder: Technical Keys
+
+	column SupplierKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 85b31b82-b9c1-5234-9f30-492289a3dbe2
+		summarizeBy: none
+		sourceColumn: SupplierKey
+		displayFolder: Technical Keys
+
+	column ProductKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d74a612e-eb85-5133-83bd-c4fafcc2b7ec
+		summarizeBy: none
+		sourceColumn: ProductKey
+		displayFolder: Technical Keys
+
+	column DistributionCentreKey
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 855b72e9-689b-5be1-9455-14464e6871df
+		summarizeBy: none
+		sourceColumn: DistributionCentreKey
+		displayFolder: Technical Keys
+
+	column 'Source System'
+		dataType: string
+		isHidden
+		lineageTag: 006a53f9-3266-5032-9dbc-5e0914d0fb2b
+		summarizeBy: none
+		sourceColumn: SourceSystemCode
+		displayFolder: Lineage
+
+	column 'Receipt ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 6cdab2bf-818a-5ea6-8a24-88d863eb37e0
+		summarizeBy: none
+		sourceColumn: PurchaseReceiptID
+		displayFolder: Receipt Info
+
+	column 'Receipt Line ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3c6b9112-d8c3-5afb-a53a-015778fbedcd
+		summarizeBy: none
+		sourceColumn: PurchaseReceiptLineID
+		displayFolder: Receipt Info
+
+	column 'PO ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 31ba1f34-ccdb-584b-a87d-70965d79dfea
+		summarizeBy: none
+		sourceColumn: PurchaseOrderID
+		displayFolder: Receipt Info
+
+	column 'PO Line ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2e98d7b1-456b-5abf-87c8-7e6408d0ce74
+		summarizeBy: none
+		sourceColumn: PurchaseOrderLineID
+		displayFolder: Receipt Info
+
+	column 'Receipt Number'
+		dataType: string
+		lineageTag: 200432b9-371d-57b8-ab31-e251f5aad362
+		summarizeBy: none
+		sourceColumn: ReceiptNumber
+		displayFolder: Receipt Info
+
+	column 'PO Number'
+		dataType: string
+		lineageTag: d0c11e66-aad4-5bac-a6aa-e6b6beb41469
+		summarizeBy: none
+		sourceColumn: PurchaseOrderNumber
+		displayFolder: Receipt Info
+
+	column 'Source Receipt Line ID'
+		dataType: string
+		isHidden
+		lineageTag: 581f529d-e1de-5737-b22c-9aaf5369c123
+		summarizeBy: none
+		sourceColumn: SourceReceiptLineID
+		displayFolder: Lineage
+
+	column 'Line #'
+		dataType: int64
+		formatString: 0
+		lineageTag: f7c0dedb-211e-5b76-a901-8a0422257852
+		summarizeBy: none
+		sourceColumn: LineNumber
+		displayFolder: Receipt Info
+
+	column 'Lot Number'
+		dataType: string
+		lineageTag: d6ecea53-3237-5630-ab7b-26e37a32b536
+		summarizeBy: none
+		sourceColumn: LotNumber
+		displayFolder: Receipt Info
+
+	column 'Receipt Status'
+		dataType: string
+		lineageTag: 702de03a-1002-5cab-ae4c-aad1973a0dc7
+		summarizeBy: none
+		sourceColumn: ReceiptStatus
+		displayFolder: Receipt Info
+
+	column 'Supplier Delivery Note'
+		dataType: string
+		lineageTag: fb4e9bba-cdab-5be5-88ed-a8a014d85d74
+		summarizeBy: none
+		sourceColumn: SupplierDeliveryNote
+		displayFolder: Receipt Info
+
+	column 'Rejection Reason'
+		dataType: string
+		lineageTag: 6cbac00f-37a8-5a15-8371-933b3cbdd01c
+		summarizeBy: none
+		sourceColumn: RejectionReason
+		displayFolder: Receipt Info
+
+	column 'Is Receipt Deleted'
+		dataType: boolean
+		isHidden
+		lineageTag: a497e3d9-5185-50f7-b7b8-9db7fe42b1fd
+		summarizeBy: none
+		sourceColumn: IsReceiptDeleted
+		displayFolder: Flags
+
+	column 'Is Line Deleted'
+		dataType: boolean
+		isHidden
+		lineageTag: 783982c6-f3e2-5485-848d-91b6ef641f4c
+		summarizeBy: none
+		sourceColumn: IsLineDeleted
+		displayFolder: Flags
+
+	column 'Is Order Deleted'
+		dataType: boolean
+		isHidden
+		lineageTag: 3e347857-c74a-5d76-a347-298de87b10e6
+		summarizeBy: none
+		sourceColumn: IsOrderDeleted
+		displayFolder: Flags
+
+	column 'Received Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 7aa8556b-8505-5e79-b4d2-a1bac86d3ff2
+		summarizeBy: sum
+		sourceColumn: ReceivedQuantity
+		displayFolder: Quantities
+
+	column 'Accepted Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: 395c72d3-46e9-519a-817b-b1d4463df4ed
+		summarizeBy: sum
+		sourceColumn: AcceptedQuantity
+		displayFolder: Quantities
+
+	column 'Rejected Quantity'
+		dataType: decimal
+		formatString: #,0.000
+		lineageTag: f4d4b200-e628-5da5-812c-b101bd69955b
+		summarizeBy: sum
+		sourceColumn: RejectedQuantity
+		displayFolder: Quantities
+
+	column 'Delivery Variance Days'
+		dataType: int64
+		formatString: 0
+		lineageTag: ce66f913-c852-590f-863a-5496e4e6d7c4
+		summarizeBy: average
+		sourceColumn: DeliveryVarianceDays
+		displayFolder: Performance
+
+	column 'Is Receipt On Time'
+		dataType: boolean
+		lineageTag: 7e7d4712-7f5b-5fcd-971c-a8b9072fe6b9
+		summarizeBy: none
+		sourceColumn: IsOnTime
+		displayFolder: Performance
+
+	column 'Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8fde60c6-d528-53a7-a43a-0db5a9c1e4e6
+		summarizeBy: none
+		sourceColumn: BatchID
+		displayFolder: Lineage
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: cafdbf22-9300-59de-a4bc-dde9be525de1
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Lineage
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: be5c93a3-245b-567f-9b12-b30469b6399f
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Lineage
+
+	partition FactPurchaseReceipt = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="FactPurchaseReceipt"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHash"})
+				in
+				    Cleaned

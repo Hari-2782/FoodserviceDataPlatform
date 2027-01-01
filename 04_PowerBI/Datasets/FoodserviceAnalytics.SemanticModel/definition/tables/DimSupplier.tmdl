@@ -1,0 +1,109 @@
+/// SCD Type 1 supplier dimension (61 active + 2 sentinel rows).
+table DimSupplier
+	lineageTag: f39dbcfc-b20e-5f3e-99e5-1bd07f0c750c
+
+	column SupplierKey
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: 7fc6cd2b-009f-55ed-aa50-01f7caca2fa7
+		summarizeBy: none
+		sourceColumn: SupplierKey
+		displayFolder: Technical Keys
+
+	column 'Supplier Code'
+		dataType: string
+		lineageTag: 686c5856-9a42-554f-8bb7-bb6a5bdc4412
+		summarizeBy: none
+		sourceColumn: SupplierCode
+		displayFolder: Supplier
+
+	column Supplier
+		dataType: string
+		lineageTag: b4788d64-ab3a-5e6d-a953-7722d199beb6
+		summarizeBy: none
+		sourceColumn: SupplierName
+		displayFolder: Supplier
+
+	column 'Contact Email'
+		dataType: string
+		lineageTag: 91b6e4fb-548b-57a2-9a28-116a35129c72
+		summarizeBy: none
+		sourceColumn: ContactEmail
+		displayFolder: Supplier
+
+	column Phone
+		dataType: string
+		lineageTag: c94f5aaf-f5f4-53ac-817d-5c04c93527a2
+		summarizeBy: none
+		sourceColumn: Phone
+		displayFolder: Supplier
+
+	column Country
+		dataType: string
+		lineageTag: c0920bd5-284c-51f7-9736-da3dd373d4d4
+		summarizeBy: none
+		sourceColumn: Country
+		displayFolder: Supplier
+
+	column 'Is Active'
+		dataType: boolean
+		lineageTag: 63ed7718-8910-54c5-b260-ef42f2b5e7d3
+		summarizeBy: none
+		sourceColumn: IsActive
+		displayFolder: Flags
+
+	column 'Is Inferred'
+		dataType: boolean
+		isHidden
+		lineageTag: fc830174-e744-5b97-ae6c-ab80bd74b38b
+		summarizeBy: none
+		sourceColumn: IsInferred
+		displayFolder: Audit
+
+	column 'Source Created At'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: f8950670-957d-52c4-acdb-74a08319d389
+		summarizeBy: none
+		sourceColumn: SourceCreatedAt
+		displayFolder: Audit
+
+	column 'Last Seen Batch ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 5cb9ce7e-337b-532a-8e69-855277027a16
+		summarizeBy: none
+		sourceColumn: LastSeenBatchID
+		displayFolder: Audit
+
+	column 'Created At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: b08406f5-16e9-5e74-9b2a-c9ada1361089
+		summarizeBy: none
+		sourceColumn: CreatedAtUtc
+		displayFolder: Audit
+
+	column 'Modified At (UTC)'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm:ss
+		lineageTag: 2d1ac1bf-6833-53d2-b70c-cf341d9f03cd
+		summarizeBy: none
+		sourceColumn: ModifiedAtUtc
+		displayFolder: Audit
+
+	partition DimSupplier = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pServer, pDatabase),
+				    Nav = Source{[Schema="dw",Item="DimSupplier"]}[Data],
+				    Cleaned = Table.RemoveColumns(Nav, {"RowHash"})
+				in
+				    Cleaned

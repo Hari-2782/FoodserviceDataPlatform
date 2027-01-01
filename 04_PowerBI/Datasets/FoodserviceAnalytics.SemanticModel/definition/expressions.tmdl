@@ -1,0 +1,9 @@
+/// SQL Server instance parameter — defaults strictly to local test instance.
+expression pServer = "localhost\DEPROJECT_RE" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: e7cc373b-ba6a-5289-a41f-656eaebba8b7
+	queryGroup: Parameters
+
+/// Target warehouse database parameter — defaults strictly to DE_FOOD_DW_TEST (never production).
+expression pDatabase = "DE_FOOD_DW_TEST" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: c784ae1f-ef89-5135-975b-91dc3aab981c
+	queryGroup: Parameters
