@@ -1,0 +1,15 @@
+# Phase 12 Decision Register
+
+This register strictly separates **technical recommendations** from **owner/DBA policy decisions**. No policy decision below is approved until signed off by the project owner.
+
+| ID | Decision Area | Technical Recommendation | Options | Owner Decision | Status |
+|---|---|---|---|---|---|
+| **D-01** | **Source `SNAPSHOT` isolation** (`ADR-006`) | Enable `ALLOW_SNAPSHOT_ISOLATION ON` on source DB and set `use_source_snapshot_isolation: true` in `pipeline.json`, with `tempdb` version-store monitoring. | (a) Enable opt-in `SNAPSHOT` (b) Keep `READ COMMITTED` (`rcsi=0`) and accept blocking/false recon failures | *Pending owner + DBA* | **OPEN** |
+| **D-02** | **Physical hard-delete policy** (`ADR-008`) | Prefer soft-delete-only source contract for Phase 12 cutover, or defer cutover until Change Tracking delete capture is built. | (a) Soft-delete-only contract + risk acceptance (b) Defer cutover for Change Tracking delete capture | *Pending owner* | **OPEN** |
+| **D-03** | **Late-commit correction strategy** (`ADR-007`) | Use nightly `-FullReload` as interim control (~1 day drift ceiling); evaluate SQL Server Change Tracking for future zero-drift SLA. | (a) Nightly `-FullReload` interim (b) Defer cutover for Change Tracking | *Pending owner* | **OPEN** |
+| **D-04** | **Alerting destination & delivery method** | Use provider-independent `AlertDispatcher` (`alerts.py`) with `LoggingAlertAdapter` until an approved external endpoint (SMTP, Teams webhook, HTTP webhook, or Windows Event Log) is supplied via env vars. | (a) SMTP email (b) Teams/HTTP webhook (c) Windows Event Log (d) Log-only in dev | *Pending owner* | **OPEN** |
+| **D-05** | **Operational ownership** | Designate named individuals for: Service Owner (accountable), DBA (backups/permissions/restores), ETL Engineer (fixes/runbooks), Approver (go/no-go). | Named roster required before Migration Gate 1 | *Pending owner* | **OPEN** |
+| **D-06** | **Production maintenance window** | Reserve a low-traffic window (e.g. `02:00–03:30 Asia/Colombo`) for initial load, schema migration, and nightly `-FullReload`. | Specify exact window & blackout dates | *Pending owner* | **OPEN** |
+| **D-07** | **Backup & restore responsibilities** | Store all `FULL WITH CHECKSUM` backups on `C:\SQL_NATIVE_BACKUPS` (never `D:`/`E:`); DBA owns backup verification, log-backup cadence for `FULL`-recovery DBs, and quarterly scratch-restore `DBCC CHECKDB`. | Confirm RPO/RTO & backup retention schedule | *Pending DBA + owner* | **OPEN** |
+| **D-08** | **Production recovery responsibilities** | Follow `ETL_RERUN_AND_RECOVERY_RUNBOOK.md`: `--abandon-stale` is operator-initiated only; coordinated `DW` + `CONTROL` restores are DBA-executed. | Confirm escalation path & on-call SLA | *Pending owner* | **OPEN** |
+| **D-09** | **DW `RCSI` setting** | Keep `RCSI=0` on `DE_FOOD_DW` for off-peak nightly loads; consider `READ_COMMITTED_SNAPSHOT ON` only if business-hours BI queries hit blocking (`6.01s` at 10x). | (a) Keep `RCSI=0` (b) Enable `RCSI=1` on `DE_FOOD_DW` | *Pending DBA + owner* | **OPEN** |

@@ -16,6 +16,7 @@ from .exceptions import ConfigurationError, DataQualityError
 from .facts.loader import FactLoadSummary, FactPipeline
 from .logging_config import CorrelatedLogger
 from .models import BatchMetrics, FinalisationOutcome, TriggerSource
+from .monitoring.alerts import AlertDispatcher, build_alert_from_etl_failure, safe_dispatch_alert
 from .reconcile import ReconciliationEngine, ReconciliationSummary
 from .retry import extract_sql_error_code
 from .stage.loader import ExtractionSummary, StagingPipeline
@@ -42,10 +43,13 @@ class EtlOrchestrator:
         settings: EtlSettings,
         db_manager: DatabaseConnectionManager,
         logger: CorrelatedLogger,
+        *,
+        alert_dispatcher: AlertDispatcher | None = None,
     ) -> None:
         self.settings = settings
         self.db_manager = db_manager
         self.logger = logger
+        self.alert_dispatcher = alert_dispatcher
         self.repo = ControlRepository()
         self.lifecycle = BatchLifecycleManager(settings, db_manager, self.repo, logger)
         self.staging = StagingPipeline(settings, db_manager, logger)
@@ -131,12 +135,29 @@ class EtlOrchestrator:
                     )
                 trigger_source = "Retry"
 
-            _, batch, watermarks = self.lifecycle.open_batch(
-                lock_conn,
-                trigger_source=trigger_source,
-                retry_of_batch_id=retry_of_batch_id,
-                abandon_stale=abandon_stale,
-            )
+            try:
+                _, batch, watermarks = self.lifecycle.open_batch(
+                    lock_conn,
+                    trigger_source=trigger_source,
+                    retry_of_batch_id=retry_of_batch_id,
+                    abandon_stale=abandon_stale,
+                )
+            except Exception as open_exc:
+                err_code = extract_sql_error_code(open_exc) or getattr(open_exc, "error_code", None)
+                if self.alert_dispatcher is not None:
+                    safe_dispatch_alert(
+                        self.alert_dispatcher,
+                        build_alert_from_etl_failure(
+                            env=self.settings.env,
+                            pipeline_code=self.settings.pipeline.pipeline_code,
+                            exc=open_exc,
+                            batch_id=None,
+                            full_reload=full_reload,
+                            error_code=err_code,
+                        ),
+                        logger=self.logger,
+                    )
+                raise
             metrics = BatchMetrics()
             use_source_snapshot = bool(self.settings.pipeline.use_source_snapshot_isolation)
             src_snap_ctx = None
@@ -267,6 +288,44 @@ class EtlOrchestrator:
                         )
                 except Exception:
                     pass
+                if self.alert_dispatcher is not None:
+                    cons_failures = 0
+                    dq_fails = 0
+                    try:
+                        dcur = lock_conn.cursor()
+                        try:
+                            dcur.execute(
+                                "SELECT TOP 20 [Status] FROM [ctl].[BatchRun] WHERE [PipelineID] = ? ORDER BY [BatchID] DESC;",
+                                batch.pipeline_id,
+                            )
+                            for row in dcur.fetchall():
+                                if str(row[0]) == "Failed":
+                                    cons_failures += 1
+                                else:
+                                    break
+                            dcur.execute(
+                                "SELECT COUNT(*) FROM [ctl].[DataQualityResult] WHERE [BatchID] = ? AND [Passed] = 0;",
+                                batch.batch_id,
+                            )
+                            dq_fails = int(dcur.fetchone()[0])
+                        finally:
+                            dcur.close()
+                    except Exception:
+                        pass
+                    safe_dispatch_alert(
+                        self.alert_dispatcher,
+                        build_alert_from_etl_failure(
+                            env=self.settings.env,
+                            pipeline_code=self.settings.pipeline.pipeline_code,
+                            exc=exc,
+                            batch_id=batch.batch_id,
+                            full_reload=full_reload,
+                            error_code=err_code,
+                            consecutive_failures=cons_failures,
+                            dq_failures=dq_fails,
+                        ),
+                        logger=self.logger,
+                    )
                 raise
             finally:
                 if src_snap_ctx is not None:

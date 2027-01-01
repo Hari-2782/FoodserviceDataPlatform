@@ -1,11 +1,11 @@
 # Enterprise Data Warehouse Architecture (`DE_FOOD_DW` & `DE_FOOD_CONTROL`)
 
-- **Status:** Design approved (Phase 4.2A) — **NOT YET IMPLEMENTED**
-- **Baseline:** `main` at `dfb3ead66fd421db1351b3cf7c57347bed03fd70`
-- **Source database (active extraction target):** `DE_FOOD_SOURCE_DEV` (`16,677` rows across 22 operational tables; `DE_FOOD_SOURCE` remains untouched)
-- **Warehouse database:** `DE_FOOD_DW` (currently empty, `ONLINE`, compat `170`)
-- **Control database:** `DE_FOOD_CONTROL` (currently empty, `ONLINE`, compat `170`)
-- **Related documents:** [DIMENSIONAL_MODEL.md](DIMENSIONAL_MODEL.md), [SOURCE_TO_TARGET_MAPPING.md](SOURCE_TO_TARGET_MAPPING.md), [ETL_DESIGN.md](ETL_DESIGN.md), [ADR-001](adr/ADR-001-dw-control-separation.md)–[ADR-005](adr/ADR-005-separate-fact-grains.md)
+- **Status:** Foundation & ETL implemented and verified on `TEST` (`feature/phase-8b-etl-framework`); **production ETL execution pending approval**
+- **Active SQL Server Instance:** `localhost\DEPROJECT_RE` (Windows Authentication only, SQL Server 2025 Developer)
+- **Source database (active extraction target):** `DE_FOOD_SOURCE_DEV` (`ONLINE`, `FULL` recovery, `rcsi=0, snap=OFF`, read-only for ETL; `DE_FOOD_SOURCE` permanently blocked)
+- **Warehouse database:** `DE_FOOD_DW` (foundation deployed, `0` fact rows; `FactDelivery.ShortQuantity` migration `001` pending) / `DE_FOOD_DW_TEST` (migration `001` applied, verified)
+- **Control database:** `DE_FOOD_CONTROL` (`ctl.Pipeline=1, ctl.Watermark=14, ctl.BatchRun=0`) / `DE_FOOD_CONTROL_TEST` (isolated test target)
+- **Related documents:** [DIMENSIONAL_MODEL.md](DIMENSIONAL_MODEL.md), [SOURCE_TO_TARGET_MAPPING.md](SOURCE_TO_TARGET_MAPPING.md), [ETL_DESIGN.md](ETL_DESIGN.md), [PHASE_12_PLAN.md](PHASE_12_PLAN.md), [ADR-001](adr/ADR-001-dw-control-separation.md)–[ADR-011](adr/ADR-011-factdelivery-otif-semantics.md)
 
 ---
 
@@ -13,7 +13,7 @@
 
 This document defines the target Phase 4 enterprise Data Warehouse (DW) architecture for GlobalFood Distribution (`FoodserviceDataPlatform`). It covers database separation, schema layering, physical storage and resource sizing for the local 16 GB RAM SQL Server 2025 Developer host, security/operational boundaries, and deferred capabilities.
 
-> **Implementation status:** Neither `DE_FOOD_DW` nor `DE_FOOD_CONTROL` currently contains any custom schemas, tables, views, stored procedures, or ETL pipelines. All objects described here are **proposed targets** for Phase 4.2B onward.
+> **Implementation status:** Warehouse (`stg`/`dw`/`mart`) and Control (`ctl`) foundations are deployed and verified on `DE_FOOD_DW`/`DE_FOOD_CONTROL` and `*_TEST`. The Python ETL framework is implemented and verified on `TEST` (`85` unit + `32` live integration tests passing). Production ETL load, `ShortQuantity` migration `001` on `DE_FOOD_DW`, external alerting, and scheduled tasks await explicit approval.
 
 ### In Scope (Phase 4)
 - Three-database separation: operational source (`DE_FOOD_SOURCE_DEV`), control/audit (`DE_FOOD_CONTROL`), and analytical warehouse (`DE_FOOD_DW`).
@@ -31,7 +31,9 @@ This document defines the target Phase 4 enterprise Data Warehouse (DW) architec
 
 ---
 
-## 2. Verified Current Environment (Phase 4.1 Discovery)
+## 2. Verified Current Environment (Phase 4.1 Discovery — Historical)
+
+> **Historical note:** The table below preserves the Phase 4.1 discovery baseline on the former `localhost\DEPROJECT` instance (`E:\SQL_NATIVE_BACKUPS\`, empty `DE_FOOD_DW`/`DE_FOOD_CONTROL`). The active environment is now **`localhost\DEPROJECT_RE`** (Windows Authentication only, backups on `C:\SQL_NATIVE_BACKUPS\`, foundation deployed on `DE_FOOD_DW` and `DE_FOOD_CONTROL`, `DE_FOOD_DW_TEST`/`DE_FOOD_CONTROL_TEST` isolated for ETL testing, and `DE_FOOD_SOURCE_DEV` at `2,607` sales order lines).
 
 | Property | Verified Value |
 |---|---|
